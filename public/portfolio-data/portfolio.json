@@ -1,3 +1,563 @@
 {
-  "published": false
+  "published": true,
+  "publishedAt": 1797436077387,
+  "portfolio": {
+    "version": 2,
+    "personal": {
+      "initials": "Nama Saya Zaky",
+      "fullName": "Much. Naufal Zaky Wahyu Robbani",
+      "professionalTitle": "Graphic Designer & Video Editor",
+      "professionalDescription": "Creative Visual Designer | Video Editor | Photo Editing | Visual Content Creation",
+      "education": "Bachelor's Degree in English Education",
+      "creativeInterests": [
+        "Graphic Design",
+        "Video Editing",
+        "Photo Editing",
+        "Photography",
+        "Social Media Content Creation",
+        "Visual Storytelling",
+        "Digital Visual Communication"
+      ],
+      "aboutTitle": "Behind the Creativity",
+      "aboutBody": "Hello, I'm Naufal.\n\nI'm a creative individual with an academic background in English Education and a strong interest in visual communication. My creative journey involves exploring photography, photo editing, graphic design, and digital content creation.\n\nI enjoy experimenting with visual concepts and transforming ordinary ideas into engaging creative outputs. I'm particularly interested in combining visual composition, storytelling, and thoughtful design to communicate messages effectively while continuously developing my creative skills.",
+      "showPhotoInAbout": true
+    },
+    "hero": {
+      "sectionLabel": "CREATIVE PORTFOLIO 2026",
+      "headlineLines": [
+        "Designing Visuals.",
+        "Editing Stories.",
+        "Creating Impact."
+      ],
+      "highlightedWords": "Visuals., Stories., Impact.",
+      "supportingDescription": "I'm Naufal, a creative visual enthusiast focused on graphic design, video editing, photo editing, and visual content creation. I love turning ideas into meaningful visual experiences.",
+      "exploreButtonLabel": "Explore My Work",
+      "contactButtonLabel": "Contact Me",
+      "layout": "text-left"
+    },
+    "profilePhoto": {
+      "mediaRef": "./portfolio-data/media/media_1797390776832_pjuob__Naufal_Formal_2.png",
+      "zoom": 1,
+      "offsetX": 0,
+      "offsetY": 0,
+      "altText": "Portrait photograph of Much. Naufal Zaky Wahyu Robbani"
+    },
+    "projects": [
+      {
+        "id": "proj-vid-1797405000368-0",
+        "title": "Trailer Music Video",
+        "category": "Video Editing",
+        "videoFormat": "short-vertical",
+        "contextLabel": "Artexio Labs",
+        "shortDescription": "",
+        "toolsUsed": "Capcut",
+        "overview": "Uploaded local video file stored securely in your browser.",
+        "creativeObjective": "Showcase rhythm, cuts, pacing, and visual storytelling.",
+        "role": "Video Editor",
+        "creativeProcess": "Edited timeline sequence, audio pacing, and transitions.",
+        "coverMediaRef": "",
+        "additionalMediaRefs": [],
+        "videoUrl": "./portfolio-data/media/media_1797405000224_sgc87__IMG_8453.MOV",
+        "beforeMediaRef": "",
+        "afterMediaRef": "",
+        "processNotes": "",
+        "typographyDetails": "Clean title cards.",
+        "colorPalette": [
+          "#FFD43B",
+          "#202020",
+          "#FAFAF7"
+        ],
+        "featured": false,
+        "isPlaceholder": false
+      },
+      {
+        "id": "proj-vid-1797404934133-0",
+        "title": "Konten Promosi",
+        "category": "Video Editing",
+        "videoFormat": "short-vertical",
+        "contextLabel": "Artexio Labs",
+        "shortDescription": "Uploaded vertical 9:16 reel ready for playback. Click Edit to switch between Cinematic or Simple Documentation.",
+        "toolsUsed": "Capcut",
+        "overview": "Uploaded local video file stored securely in your browser.",
+        "creativeObjective": "Showcase rhythm, cuts, pacing, and visual storytelling.",
+        "role": "Video Editor",
+        "creativeProcess": "Edited timeline sequence, audio pacing, and transitions.",
+        "coverMediaRef": "",
+        "additionalMediaRefs": [],
+        "videoUrl": "./portfolio-data/media/media_1797404934066_xvf27__Jasa_foto_tuh_ga_cuma_jualan__foto__nya_aja__tapi_ada_proses_di_baliknyaMomen_spesialmu_layak_di.mp4",
+        "beforeMediaRef": "",
+        "afterMediaRef": "",
+        "processNotes": "",
+        "typographyDetails": "Clean title cards.",
+        "colorPalette": [
+          "#FFD43B",
+          "#202020",
+          "#FAFAF7"
+        ],
+        "featured": false,
+        "isPlaceholder": false
+      },
+      {
+        "id": "proj-vid-1797404923518-0",
+        "title": "Konten Orientasi",
+        "category": "Video Editing",
+        "videoFormat": "short-vertical",
+        "contextLabel": "Artexio Labs",
+        "shortDescription": "Uploaded vertical 9:16 reel ready for playback. Click Edit to switch between Cinematic or Simple Documentation.",
+        "toolsUsed": "Add your video editing software",
+        "overview": "Uploaded local video file stored securely in your browser.",
+        "creativeObjective": "Showcase rhythm, cuts, pacing, and visual storytelling.",
+        "role": "Video Editor",
+        "creativeProcess": "Edited timeline sequence, audio pacing, and transitions.",
+        "coverMediaRef": "",
+        "additionalMediaRefs": [],
+        "videoUrl": "./portfolio-data/media/media_1797404923376_3h5cc__Follow_untuk_keseruan_kami_lainnya___artexio__digitalcreative__creativeagency__graphicdesign__edi.mp4",
+        "beforeMediaRef": "",
+        "afterMediaRef": "",
+        "processNotes": "",
+        "typographyDetails": "Clean title cards.",
+        "colorPalette": [
+          "#FFD43B",
+          "#202020",
+          "#FAFAF7"
+        ],
+        "featured": false,
+        "isPlaceholder": false
+      },
+      {
+        "id": "proj-vid-1797404310753-0",
+        "title": "CARA MENULIS REPORT TEXT YANG BAIK DAN BENAR",
+        "category": "Video Editing",
+        "videoFormat": "long-horizontal",
+        "contextLabel": "Long-Form Edit",
+        "shortDescription": "Uploaded horizontal 16:9 video edit ready for playback. Click Edit to customize notes and tools.",
+        "toolsUsed": "Add your video editing software",
+        "overview": "Uploaded local video file stored securely in your browser.",
+        "creativeObjective": "Showcase rhythm, cuts, pacing, and visual storytelling.",
+        "role": "Video Editor",
+        "creativeProcess": "Edited timeline sequence, audio pacing, and transitions.",
+        "coverMediaRef": "",
+        "additionalMediaRefs": [],
+        "videoUrl": "./portfolio-data/media/media_1797404310444_y64g3__CARA_MENULIS_REPORT_TEXT_YANG_BAIK_DAN_BENAR.mp4",
+        "beforeMediaRef": "",
+        "afterMediaRef": "",
+        "processNotes": "",
+        "typographyDetails": "Clean title cards.",
+        "colorPalette": [
+          "#FFD43B",
+          "#202020",
+          "#FAFAF7"
+        ],
+        "featured": false,
+        "isPlaceholder": false
+      },
+      {
+        "id": "proj-vid-1797403621710-0",
+        "title": "Cinematic Video",
+        "category": "Video Editing",
+        "videoFormat": "short-vertical",
+        "contextLabel": "Artexio Labs",
+        "shortDescription": "Uploaded vertical 9:16 reel ready for playback. Click Edit to switch between Cinematic or Simple Documentation.",
+        "toolsUsed": "Add your video editing software",
+        "overview": "Uploaded local video file stored securely in your browser.",
+        "creativeObjective": "Showcase rhythm, cuts, pacing, and visual storytelling.",
+        "role": "Video Editor",
+        "creativeProcess": "Edited timeline sequence, audio pacing, and transitions.",
+        "coverMediaRef": "",
+        "additionalMediaRefs": [],
+        "videoUrl": "./portfolio-data/media/media_1797403621490_snwrk__copy_36CA5E7D-0D64-4306-87C3-D490DD10E149.mov",
+        "beforeMediaRef": "",
+        "afterMediaRef": "",
+        "processNotes": "",
+        "typographyDetails": "Clean title cards.",
+        "colorPalette": [
+          "#FFD43B",
+          "#202020",
+          "#FAFAF7"
+        ],
+        "featured": false,
+        "isPlaceholder": false
+      },
+      {
+        "id": "proj-1797399045116",
+        "title": "Jasa Graphic Design",
+        "category": "Graphic Design",
+        "contextLabel": "Artexio Labs",
+        "shortDescription": "Customizable graphic design showcase with expandable and removable image slots.",
+        "toolsUsed": "Affinity, Photoshop",
+        "overview": "YOUR PROJECT HERE — Add or remove image slots freely using Manage Image Slots.",
+        "creativeObjective": "Explore hierarchy, layout balance, and typography.",
+        "role": "Graphic Designer",
+        "creativeProcess": "Outline sketches, layout structure, and refinements.",
+        "coverMediaRef": "./portfolio-data/media/media_1797399155723_w9zqx__Jasa_Artexio.png",
+        "additionalMediaRefs": [
+          "",
+          "./portfolio-data/media/media_1797399169533_mb8u8__Jasa_Artexio2.png",
+          "./portfolio-data/media/media_1797399169556_y3f0t__Jasa_Artexio3.png",
+          "./portfolio-data/media/media_1797399169756_e60mg__Jasa_Artexio4.png",
+          "./portfolio-data/media/media_1797399169877_uso5x__Jasa_Artexio5.png",
+          "./portfolio-data/media/media_1797399169984_pxmju__Jasa_Artexio6.png"
+        ],
+        "videoUrl": "",
+        "beforeMediaRef": "",
+        "afterMediaRef": "",
+        "processNotes": "",
+        "typographyDetails": "Specify typography pairings.",
+        "colorPalette": [
+          "#FFD43B",
+          "#202020",
+          "#FFF9E8"
+        ],
+        "featured": false,
+        "isPlaceholder": false
+      },
+      {
+        "id": "proj-1797397819835",
+        "title": "Event Flyer",
+        "category": "Graphic Design",
+        "contextLabel": "YBM PLN",
+        "shortDescription": "Customizable graphic design showcase with expandable and removable image slots.",
+        "toolsUsed": "Canva",
+        "overview": "YOUR PROJECT HERE — Add or remove image slots freely using Manage Image Slots.",
+        "creativeObjective": "Explore hierarchy, layout balance, and typography.",
+        "role": "Graphic Designer",
+        "creativeProcess": "Outline sketches, layout structure, and refinements.",
+        "coverMediaRef": "./portfolio-data/media/media_1797398021757_dnavt__4.png",
+        "additionalMediaRefs": [
+          "./portfolio-data/media/media_1797398024042_6pq4j__9.png",
+          "./portfolio-data/media/media_1797398179623_sqzcx__7.png",
+          "./portfolio-data/media/media_1797398201141_q2skh__8.png"
+        ],
+        "videoUrl": "",
+        "beforeMediaRef": "",
+        "afterMediaRef": "",
+        "processNotes": "",
+        "typographyDetails": "Specify typography pairings.",
+        "colorPalette": [
+          "#FFD43B",
+          "#202020",
+          "#FFF9E8"
+        ],
+        "featured": false,
+        "isPlaceholder": false
+      },
+      {
+        "id": "proj-video-01",
+        "title": "Carousel Photo",
+        "category": "Photo Editing",
+        "contextLabel": "Artexio Labs",
+        "shortDescription": "Paced storytelling sequence focused on seamless cuts, audio timing, and expressive visual transitions.",
+        "toolsUsed": "Affinity designer",
+        "overview": "YOUR PROJECT HERE — Upload a short-form reel, music cut, or storytelling edit, or paste a YouTube/Vimeo link inside Edit Portfolio.",
+        "creativeObjective": "Maintain viewer attention through intentional pacing, match-cuts, and clean visual continuity.",
+        "role": "Photo Editor",
+        "creativeProcess": "Reviewed raw clips, selected strong storytelling beats, built an A-roll narrative spine, and layered B-roll transitions.",
+        "coverMediaRef": "./portfolio-data/media/media_1797400705994_70t1t__Carousel_INKA_1.png",
+        "additionalMediaRefs": [
+          "./portfolio-data/media/media_1797400757570_bw24j__Carousel_INKA_7.png",
+          "./portfolio-data/media/media_1797400756980_7pfw4__Carousel_INKA_2.png",
+          "./portfolio-data/media/media_1797400756833_ww8uq__Carousel_INKA_5.png"
+        ],
+        "videoUrl": "",
+        "beforeMediaRef": "",
+        "afterMediaRef": "",
+        "processNotes": "Explain how you structured the timeline, tightened pacing, and matched visual transitions to rhythm.",
+        "typographyDetails": "Minimalist lower-thirds and clean title cards.",
+        "colorPalette": [
+          "#F5C542",
+          "#202020",
+          "#FAFAF7"
+        ],
+        "featured": false,
+        "isPlaceholder": false
+      },
+      {
+        "id": "proj-photo-01",
+        "title": "Carousel Photo",
+        "category": "Photo Editing",
+        "contextLabel": "Artexio Labs",
+        "shortDescription": "Before-and-after color correction, exposure recovery, and subtle skin/texture retouching.",
+        "toolsUsed": "Affinity Designer",
+        "overview": "YOUR PROJECT HERE — Upload your original \"Before\" photograph and final \"After\" edited photograph to activate the interactive comparison slider.",
+        "creativeObjective": "Enhance mood, dynamic range, and tonal consistency while keeping textures natural and authentic.",
+        "role": "Photo Editor (Color Correction & Retouching)",
+        "creativeProcess": "Balanced highlights and shadows first, corrected white balance, then applied selective color grading and clean detail retouching.",
+        "coverMediaRef": "./portfolio-data/media/media_1797400975562_n2r0i__Wisuda_anita_carrousel_1.png",
+        "additionalMediaRefs": [
+          "./portfolio-data/media/media_1797401024459_fkoew__Wisuda_anita_carrousel_3.png",
+          "./portfolio-data/media/media_1797401025360_n0trs__Wisuda_anita_carrousel_8.png",
+          "./portfolio-data/media/media_1797401024618_0ror4__Wisuda_anita_carrousel_4.png",
+          "./portfolio-data/media/media_1797401024908_wt97k__Wisuda_anita_carrousel_7.png"
+        ],
+        "videoUrl": "",
+        "beforeMediaRef": "",
+        "afterMediaRef": "",
+        "processNotes": "Upload both Before and After photos in Edit Portfolio Mode to compare the unedited frame side-by-side.",
+        "typographyDetails": "Clean editorial metadata captioning.",
+        "colorPalette": [
+          "#FFD43B",
+          "#FFF2BF",
+          "#202020"
+        ],
+        "featured": false,
+        "isPlaceholder": false
+      },
+      {
+        "id": "proj-photography-01",
+        "title": "ID CARD",
+        "category": "Graphic Design",
+        "contextLabel": "KKN 2025",
+        "shortDescription": "Exploring natural light, architectural lines, and candid storytelling through thoughtful composition.",
+        "toolsUsed": "Canva",
+        "overview": "YOUR PROJECT HERE — Showcase your original photography series, street frames, or portrait lighting studies.",
+        "creativeObjective": "Capture honest atmosphere and compelling geometric framing using available light.",
+        "role": "Designer",
+        "creativeProcess": "Scouted natural light angles, composed frames with rule-of-thirds balance, and curated a cohesive visual set.",
+        "coverMediaRef": "./portfolio-data/media/media_1797401227356_80nv3__KKN_NAUFAL.png",
+        "additionalMediaRefs": [
+          "./portfolio-data/media/media_1797401244404_q9fxy__Blue_Lanyard_Student_ID_Badge.png"
+        ],
+        "videoUrl": "",
+        "beforeMediaRef": "",
+        "afterMediaRef": "",
+        "processNotes": "Add notes about lighting conditions, camera settings, or your visual storytelling intent.",
+        "typographyDetails": "Clean caption typography.",
+        "colorPalette": [
+          "#202020",
+          "#777777",
+          "#FFD43B"
+        ],
+        "featured": true,
+        "isPlaceholder": false
+      },
+      {
+        "id": "proj-social-01",
+        "title": "Visual Carousel & Campaign Concept",
+        "category": "Social Media Content",
+        "contextLabel": "Practice Project",
+        "shortDescription": "Multi-slide digital storytelling format designed for clarity, swipe engagement, and brand consistency.",
+        "toolsUsed": "Add your content creation tools",
+        "overview": "YOUR PROJECT HERE — Present your Instagram carousels, short vertical video covers, or digital campaign templates.",
+        "creativeObjective": "Communicate ideas clearly in mobile-first frames with scannable typography and cohesive visual rhythm.",
+        "role": "Visual Content Creator",
+        "creativeProcess": "Outlined the hook slide, structured digestible visual slides, and unified color accents across the sequence.",
+        "coverMediaRef": "",
+        "additionalMediaRefs": [],
+        "videoUrl": "",
+        "beforeMediaRef": "",
+        "afterMediaRef": "",
+        "processNotes": "Upload individual carousel slides under Additional Media inside Edit Portfolio Mode.",
+        "typographyDetails": "High-legibility mobile display hierarchy.",
+        "colorPalette": [
+          "#FFD43B",
+          "#FFFFFF",
+          "#202020"
+        ],
+        "featured": false,
+        "isPlaceholder": true
+      }
+    ],
+    "skillGroups": [
+      {
+        "id": "sg-graphic",
+        "category": "GRAPHIC DESIGN",
+        "items": [
+          {
+            "id": "sk-g1",
+            "name": "Layout Design",
+            "description": "Structured multi-element grids and visual balance.",
+            "proficiencyLabel": ""
+          },
+          {
+            "id": "sk-g2",
+            "name": "Visual Composition",
+            "description": "Focal hierarchy, spacing, and focal rhythm.",
+            "proficiencyLabel": ""
+          },
+          {
+            "id": "sk-g3",
+            "name": "Typography",
+            "description": "Expressive type pairing and readable hierarchy.",
+            "proficiencyLabel": ""
+          },
+          {
+            "id": "sk-g4",
+            "name": "Color Theory",
+            "description": "Intentional palette contrast and mood control.",
+            "proficiencyLabel": ""
+          },
+          {
+            "id": "sk-g5",
+            "name": "Branding",
+            "description": "Cohesive visual identity systems and motifs.",
+            "proficiencyLabel": ""
+          },
+          {
+            "id": "sk-g6",
+            "name": "Social Media Design",
+            "description": "Scroll-stopping carousels and digital layouts.",
+            "proficiencyLabel": ""
+          }
+        ]
+      },
+      {
+        "id": "sg-video",
+        "category": "VIDEO EDITING",
+        "items": [
+          {
+            "id": "sk-v1",
+            "name": "Video Cutting",
+            "description": "Clean rhythmic cuts and narrative pacing.",
+            "proficiencyLabel": ""
+          },
+          {
+            "id": "sk-v2",
+            "name": "Video Transitions",
+            "description": "Motivated movement and seamless scene flow.",
+            "proficiencyLabel": ""
+          },
+          {
+            "id": "sk-v3",
+            "name": "Visual Storytelling",
+            "description": "Structuring clips into clear emotional arcs.",
+            "proficiencyLabel": ""
+          },
+          {
+            "id": "sk-v4",
+            "name": "Video Composition",
+            "description": "Framing, aspect ratios, and visual continuity.",
+            "proficiencyLabel": ""
+          },
+          {
+            "id": "sk-v5",
+            "name": "Short-form Content Editing",
+            "description": "Engaging vertical reels and concise edits.",
+            "proficiencyLabel": ""
+          }
+        ]
+      },
+      {
+        "id": "sg-photo",
+        "category": "PHOTO EDITING",
+        "items": [
+          {
+            "id": "sk-p1",
+            "name": "Photo Retouching",
+            "description": "Natural cleanup while preserving authentic detail.",
+            "proficiencyLabel": ""
+          },
+          {
+            "id": "sk-p2",
+            "name": "Color Correction",
+            "description": "Accurate white balance, exposure, and tones.",
+            "proficiencyLabel": ""
+          },
+          {
+            "id": "sk-p3",
+            "name": "Image Enhancement",
+            "description": "Clarity, sharpness, and dynamic range refinement.",
+            "proficiencyLabel": ""
+          },
+          {
+            "id": "sk-p4",
+            "name": "Photo Manipulation",
+            "description": "Creative compositing and conceptual visuals.",
+            "proficiencyLabel": ""
+          }
+        ]
+      },
+      {
+        "id": "sg-content",
+        "category": "CONTENT CREATION",
+        "items": [
+          {
+            "id": "sk-c1",
+            "name": "Visual Content",
+            "description": "Unified aesthetics across still and motion formats.",
+            "proficiencyLabel": ""
+          },
+          {
+            "id": "sk-c2",
+            "name": "Digital Content",
+            "description": "Audience-focused communication for web and social.",
+            "proficiencyLabel": ""
+          },
+          {
+            "id": "sk-c3",
+            "name": "Social Media Assets",
+            "description": "Adaptable templates, covers, and campaign visuals.",
+            "proficiencyLabel": ""
+          }
+        ]
+      }
+    ],
+    "softwareTools": [
+      {
+        "id": "sw-1",
+        "domain": "Graphic Design",
+        "name": "Affinity Designer, Photoshop, Canva",
+        "note": "Click Edit Portfolio to add tools you personally use.",
+        "isPlaceholder": false
+      },
+      {
+        "id": "sw-2",
+        "domain": "Video Editing",
+        "name": "Capcut",
+        "note": "Click Edit Portfolio to list your editing software.",
+        "isPlaceholder": false
+      },
+      {
+        "id": "sw-3",
+        "domain": "Photo Editing",
+        "name": "Photoshop",
+        "note": "Click Edit Portfolio to list your retouching & grading tools.",
+        "isPlaceholder": false
+      }
+    ],
+    "processSteps": [
+      {
+        "id": "ps-1",
+        "number": "01",
+        "title": "DISCOVER",
+        "description": "Understanding the project brief, audience, objectives, and creative direction."
+      },
+      {
+        "id": "ps-2",
+        "number": "02",
+        "title": "PLAN",
+        "description": "Developing visual concepts, references, composition, and creative strategy."
+      },
+      {
+        "id": "ps-3",
+        "number": "03",
+        "title": "CREATE",
+        "description": "Designing, editing, refining, and producing the visual content."
+      },
+      {
+        "id": "ps-4",
+        "number": "04",
+        "title": "DELIVER",
+        "description": "Presenting the final creative output and reviewing its quality."
+      }
+    ],
+    "contact": {
+      "headline": "Let's Create Something Great Together.",
+      "supportingText": "I'm always interested in creative opportunities, collaborations, and new challenges.",
+      "email": "naufalzwr22@gmail.com",
+      "whatsapp": "+6281515768795",
+      "linkedin": "https://www.linkedin.com/in/naufal-zaky-549491357/",
+      "instagram": "https://www.instagram.com/zacky_zwr?jplx=bzEyaW5heWR6OWZ4&utm_source=qr",
+      "behance": "",
+      "otherLink": "",
+      "ctaButtonLabel": "Send a Message"
+    },
+    "appearance": {
+      "primaryYellow": "#FFD43B",
+      "secondaryYellow": "#F5C542",
+      "backgroundColor": "#FFF9E8",
+      "textColor": "#202020",
+      "radius": "editorial",
+      "typography": "editorial-bricolage"
+    }
+  }
 }
