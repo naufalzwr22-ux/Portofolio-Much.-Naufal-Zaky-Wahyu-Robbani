@@ -123,7 +123,7 @@ export function AdminLoginPage({
               <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
               <span>
                 Authentication required. Please sign in with your authorized owner Google account
-                to access <code>/admin/dashboard</code>.
+                to access <code>#/admin/dashboard</code>.
               </span>
             </div>
           )}

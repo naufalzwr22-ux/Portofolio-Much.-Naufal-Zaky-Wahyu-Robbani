@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { DEFAULT_PORTFOLIO } from './src/data/defaultPortfolio';
 import {
   evaluateFirestoreRuleInvariant,
+  formatRouteUrl,
+  getAppBasePath,
   parseAppRoute,
   resolveRouteAccess,
   sanitizePortfolioForFirestore,
@@ -25,10 +27,33 @@ test('Route parser handles /, /admin, /admin/dashboard, and subpath/hash variant
   assert.equal(parseAppRoute('/admin/'), 'admin-login');
   assert.equal(parseAppRoute('/admin/dashboard'), 'admin-dashboard');
   assert.equal(parseAppRoute('/admin/dashboard/'), 'admin-dashboard');
+  assert.equal(parseAppRoute('/my-repo/', '#/admin'), 'admin-login');
+  assert.equal(parseAppRoute('/my-repo/', '#admin'), 'admin-login');
+  assert.equal(parseAppRoute('/my-repo/', '#/admin/'), 'admin-login');
+  assert.equal(parseAppRoute('/my-repo/', '#/admin/dashboard'), 'admin-dashboard');
+  assert.equal(parseAppRoute('/my-repo/', '#/admin/dashboard/'), 'admin-dashboard');
   assert.equal(parseAppRoute('/my-repo/#/admin/dashboard'.split('#')[0], '#/admin/dashboard'), 'admin-dashboard');
 });
 
-test('Route guard blocks unauthenticated and unauthorized users from /admin/dashboard', () => {
+test('getAppBasePath and formatRouteUrl construct clean GitHub Pages hash URLs', () => {
+  assert.equal(getAppBasePath('/'), '/');
+  assert.equal(getAppBasePath('/admin'), '/');
+  assert.equal(getAppBasePath('/admin/dashboard'), '/');
+  assert.equal(getAppBasePath('/my-repo/'), '/my-repo/');
+  assert.equal(getAppBasePath('/my-repo/admin'), '/my-repo/');
+  assert.equal(getAppBasePath('/my-repo/admin/dashboard'), '/my-repo/');
+
+  // formatRouteUrl correctly constructs hash routes without losing repo subdirectory
+  assert.equal(formatRouteUrl('/my-repo/', '#/admin'), '/my-repo/#/admin');
+  assert.equal(formatRouteUrl('/my-repo/', '#/admin/dashboard'), '/my-repo/#/admin/dashboard');
+  assert.equal(formatRouteUrl('/my-repo/admin', '#/admin'), '/my-repo/#/admin');
+  assert.equal(formatRouteUrl('/my-repo/admin', '/'), '/my-repo/');
+  assert.equal(formatRouteUrl('/', '#/admin'), '/#/admin');
+  assert.equal(formatRouteUrl('/admin', '#/admin'), '/#/admin');
+  assert.equal(formatRouteUrl('/admin', '/'), '/');
+});
+
+test('Route guard blocks unauthenticated and unauthorized users from /admin/dashboard with hash redirect', () => {
   const unauthDash = resolveRouteAccess({
     route: 'admin-dashboard',
     authReady: true,
@@ -36,7 +61,7 @@ test('Route guard blocks unauthenticated and unauthorized users from /admin/dash
     isOwner: false,
   });
   assert.equal(unauthDash.effectiveRoute, 'admin-login');
-  assert.equal(unauthDash.redirectTo, '/admin');
+  assert.equal(unauthDash.redirectTo, '#/admin');
   assert.equal(unauthDash.status, 'login');
 
   const nonOwnerDash = resolveRouteAccess({
@@ -46,7 +71,7 @@ test('Route guard blocks unauthenticated and unauthorized users from /admin/dash
     isOwner: false,
   });
   assert.equal(nonOwnerDash.effectiveRoute, 'admin-login');
-  assert.equal(nonOwnerDash.redirectTo, '/admin');
+  assert.equal(nonOwnerDash.redirectTo, '#/admin');
   assert.equal(nonOwnerDash.status, 'unauthorized');
 
   const ownerDash = resolveRouteAccess({
@@ -58,6 +83,16 @@ test('Route guard blocks unauthenticated and unauthorized users from /admin/dash
   assert.equal(ownerDash.effectiveRoute, 'admin-dashboard');
   assert.equal(ownerDash.redirectTo, null);
   assert.equal(ownerDash.status, 'dashboard');
+
+  const ownerLogin = resolveRouteAccess({
+    route: 'admin-login',
+    authReady: true,
+    isAuthenticated: true,
+    isOwner: true,
+  });
+  assert.equal(ownerLogin.effectiveRoute, 'admin-dashboard');
+  assert.equal(ownerLogin.redirectTo, '#/admin/dashboard');
+  assert.equal(ownerLogin.status, 'dashboard');
 });
 
 test('Dirty Dozen #1-3: Unauthenticated and non-owner writes are rejected', () => {

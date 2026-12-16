@@ -10,7 +10,7 @@ import {
   splitProjectsByMedium,
   type StaticPublishedBundle,
 } from './utils/portfolioLogic';
-import { parseAppRoute, resolveRouteAccess, type AppRoute } from './utils/portfolioSecurity';
+import { formatRouteUrl, parseAppRoute, resolveRouteAccess, type AppRoute } from './utils/portfolioSecurity';
 import { clearAllMediaAssets } from './utils/mediaStorage';
 import { useAuth } from './contexts/AuthContext';
 import { fetchPublishedPortfolio, savePortfolioToFirestore } from './services/portfolioFirestore';
@@ -59,13 +59,27 @@ export default function App() {
 
   const navigateTo = useCallback((path: string, options?: { replace?: boolean }) => {
     if (typeof window === 'undefined') return;
+    const targetUrl = formatRouteUrl(window.location.pathname, path);
+
     if (options?.replace) {
-      window.history.replaceState(null, '', path);
+      window.history.replaceState(null, '', targetUrl);
     } else {
-      window.history.pushState(null, '', path);
+      window.history.pushState(null, '', targetUrl);
     }
     setRoute(parseAppRoute(window.location.pathname, window.location.hash));
     window.scrollTo({ top: 0 });
+  }, []);
+
+  // Normalize legacy or direct history routes (/admin, /admin/dashboard) to hash routes on mount
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const path = window.location.pathname;
+    if (path.includes('/admin')) {
+      const target = path.includes('/admin/dashboard') ? '#/admin/dashboard' : '#/admin';
+      const cleanUrl = formatRouteUrl(path, target);
+      window.history.replaceState(null, '', cleanUrl);
+      setRoute(parseAppRoute(window.location.pathname, window.location.hash));
+    }
   }, []);
 
   // Listen to browser navigation (back/forward/hash)
@@ -518,7 +532,7 @@ export default function App() {
         appearance={activeData.appearance}
         unauthorizedNotice={route === 'admin-dashboard'}
         onNavigateHome={() => navigateTo('/')}
-        onNavigateDashboard={() => navigateTo('/admin/dashboard')}
+        onNavigateDashboard={() => navigateTo('#/admin/dashboard')}
       />
     );
   }

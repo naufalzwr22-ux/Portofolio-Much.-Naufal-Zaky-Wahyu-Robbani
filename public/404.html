@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Redirecting — Yellow Creative Portfolio</title>
+    <script>
+      (function () {
+        var path = window.location.pathname || '/';
+        var search = window.location.search || '';
+        var hash = window.location.hash || '';
+
+        // Extract path segments excluding empty strings
+        var segments = path.split('/').filter(Boolean);
+
+        // Find if 'admin' appears in the path segments
+        var adminIndex = segments.indexOf('admin');
+
+        if (adminIndex !== -1) {
+          // Keep the repository or base path that came before 'admin'
+          var baseSegments = segments.slice(0, adminIndex);
+          var routeSegments = segments.slice(adminIndex);
+          var basePath = baseSegments.length > 0 ? '/' + baseSegments.join('/') + '/' : '/';
+          var targetHash = '#/' + routeSegments.join('/');
+          window.location.replace(basePath + targetHash + search + hash);
+          return;
+        }
+
+        // For GitHub Pages subdirectory: if there is a repository prefix and sub-paths
+        if (segments.length > 1) {
+          var repoBase = '/' + segments[0] + '/';
+          var restHash = '#/' + segments.slice(1).join('/');
+          window.location.replace(repoBase + restHash + search + hash);
+          return;
+        }
+
+        // If only 1 segment or at root, redirect to root hash
+        if (segments.length === 1) {
+          var singleBase = '/' + segments[0] + '/';
+          window.location.replace(singleBase + search + hash);
+          return;
+        }
+
+        window.location.replace('/' + search + hash);
+      })();
+    </script>
+  </head>
+  <body
+    style="
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background-color: #fff9e8;
+      color: #202020;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      text-align: center;
+      padding: 24px;
+      box-sizing: border-box;
+    "
+  >
+    <div
+      style="
+        max-width: 440px;
+        width: 100%;
+        background-color: #ffffff;
+        border: 1px solid rgba(32, 32, 32, 0.15);
+        border-radius: 16px;
+        padding: 32px 24px;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+      "
+    >
+      <div
+        style="
+          width: 44px;
+          height: 44px;
+          border-radius: 10px;
+          background-color: #ffd43b;
+          border: 1px solid rgba(32, 32, 32, 0.2);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-weight: 800;
+          font-size: 16px;
+          margin: 0 auto 16px;
+        "
+      >
+        NZ
+      </div>
+      <h1 style="font-size: 18px; font-weight: 700; margin: 0 0 8px;">Redirecting to Portfolio...</h1>
+      <p style="font-size: 13px; color: #666666; margin: 0 0 20px; line-height: 1.5;">
+        Navigating to the requested route. If you are not redirected automatically within a few seconds,
+        please click the button below.
+      </p>
+      <a
+        href="./"
+        style="
+          display: inline-block;
+          background-color: #ffd43b;
+          color: #202020;
+          font-size: 13px;
+          font-weight: 600;
+          text-decoration: none;
+          padding: 10px 20px;
+          border-radius: 8px;
+          border: 1px solid rgba(32, 32, 32, 0.15);
+        "
+      >
+        Return to Home
+      </a>
+    </div>
+  </body>
+</html>

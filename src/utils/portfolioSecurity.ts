@@ -32,7 +32,12 @@ export function clampNonEmptyString(val: unknown, maxLen: number, fallback: stri
 }
 
 export function parseAppRoute(pathname: string, hash = ''): AppRoute {
-  const cleanHash = (hash || '').replace(/^#/, '').replace(/\/+$/, '');
+  // 1. Prioritize hash-based routing (#/admin, #/admin/dashboard, #admin, etc.)
+  const cleanHash = (hash || '')
+    .trim()
+    .replace(/^#\/?/, '/')
+    .replace(/\/+$/, '');
+
   if (cleanHash === '/admin/dashboard' || cleanHash.endsWith('/admin/dashboard')) {
     return 'admin-dashboard';
   }
@@ -40,6 +45,7 @@ export function parseAppRoute(pathname: string, hash = ''): AppRoute {
     return 'admin-login';
   }
 
+  // 2. Direct pathname fallback (e.g. during local development or before 404 rewrite)
   const cleanPath = (pathname || '/').replace(/\/+$/, '') || '/';
   if (cleanPath === '/admin/dashboard' || cleanPath.endsWith('/admin/dashboard')) {
     return 'admin-dashboard';
@@ -48,6 +54,27 @@ export function parseAppRoute(pathname: string, hash = ''): AppRoute {
     return 'admin-login';
   }
   return 'public';
+}
+
+export function getAppBasePath(pathname: string): string {
+  const stripped = (pathname || '/')
+    .replace(/\/admin(\/dashboard)?\/?$/, '')
+    .replace(/\/+$/, '');
+  return stripped.length > 0 ? `${stripped}/` : '/';
+}
+
+export function formatRouteUrl(pathname: string, target: string): string {
+  const base = getAppBasePath(pathname);
+  if (target === '/' || target === '' || target === '#/' || target === '#') {
+    return base;
+  }
+  let hashPart = target;
+  if (!hashPart.startsWith('#')) {
+    hashPart = `#/${hashPart.replace(/^\/+/, '')}`;
+  } else if (!hashPart.startsWith('#/')) {
+    hashPart = `#/${hashPart.replace(/^#\/?/, '')}`;
+  }
+  return `${base}${hashPart}`;
 }
 
 export function resolveRouteAccess(params: {
@@ -80,14 +107,14 @@ export function resolveRouteAccess(params: {
     if (!isAuthenticated) {
       return {
         effectiveRoute: 'admin-login',
-        redirectTo: '/admin',
+        redirectTo: '#/admin',
         status: 'login',
       };
     }
     if (!verifiedOwner) {
       return {
         effectiveRoute: 'admin-login',
-        redirectTo: '/admin',
+        redirectTo: '#/admin',
         status: 'unauthorized',
       };
     }
@@ -102,7 +129,7 @@ export function resolveRouteAccess(params: {
   if (verifiedOwner) {
     return {
       effectiveRoute: 'admin-dashboard',
-      redirectTo: '/admin/dashboard',
+      redirectTo: '#/admin/dashboard',
       status: 'dashboard',
     };
   }
