@@ -22,8 +22,12 @@ import { EditDashboard, type EditorSectionTab } from './components/EditDashboard
 export default function App() {
   const [savedPortfolio, setSavedPortfolio] = useState<YellowCreativePortfolio>(() => {
     if (typeof window === 'undefined') return DEFAULT_PORTFOLIO;
-    const raw = window.localStorage.getItem(PORTFOLIO_STORAGE_KEY);
-    return mergePortfolioStorage(raw, DEFAULT_PORTFOLIO);
+    try {
+      const raw = window.localStorage.getItem(PORTFOLIO_STORAGE_KEY);
+      return mergePortfolioStorage(raw, DEFAULT_PORTFOLIO);
+    } catch {
+      return DEFAULT_PORTFOLIO;
+    }
   });
 
   // Live editable draft (updates preview immediately; persisted explicitly on Save Changes)
@@ -159,7 +163,11 @@ export default function App() {
   };
 
   const handleRestoreDefaults = async () => {
-    window.localStorage.removeItem(PORTFOLIO_STORAGE_KEY);
+    try {
+      window.localStorage.removeItem(PORTFOLIO_STORAGE_KEY);
+    } catch {
+      // Ignore storage error
+    }
     await clearAllMediaAssets();
     setDraftPortfolio(DEFAULT_PORTFOLIO);
     setSavedPortfolio(DEFAULT_PORTFOLIO);
