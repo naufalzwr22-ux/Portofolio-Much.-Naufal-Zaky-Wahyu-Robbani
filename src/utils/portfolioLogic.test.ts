@@ -13,10 +13,12 @@ import {
   parseVideoEmbed,
   removeImageSlot,
   reorderItem,
+  resolvePublishedPortfolio,
   splitProjectsByMedium,
   splitVideoProjectsByFormat,
   updateImageSlot,
   validatePortfolioImport,
+  buildStaticPublishBundle,
 } from './portfolioLogic';
 import { buildZipArchive, parseZipArchive } from './zipBackup';
 import { DEFAULT_PORTFOLIO } from '../data/defaultPortfolio';
@@ -164,3 +166,84 @@ test('buildZipArchive and parseZipArchive round-trip JSON + binary media files',
   assert.equal(extracted[1].path, 'media/portrait.jpg');
   assert.deepEqual(Array.from(extracted[1].data), [0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
 });
+
+test('buildStaticPublishBundle rewrites idb:// media refs to ./portfolio-data/media/ paths', () => {
+  const sample = {
+    ...DEFAULT_PORTFOLIO,
+    profilePhoto: { ...DEFAULT_PORTFOLIO.profilePhoto, mediaRef: 'idb://pf_1' },
+    projects: [
+      {
+        ...DEFAULT_PORTFOLIO.projects[0],
+        coverMediaRef: 'idb://cov_1',
+        additionalMediaRefs: ['idb://slot_2', 'https://example.com/keep.jpg'],
+        videoUrl: 'idb://vid_1',
+        beforeMediaRef: 'idb://bef_1',
+        afterMediaRef: 'idb://aft_1',
+      },
+    ],
+  };
+
+  const bundle = buildStaticPublishBundle(
+    sample,
+    {
+      pf_1: 'pf_1__avatar.jpg',
+      cov_1: 'cov_1__poster.png',
+      slot_2: 'slot_2__detail.jpg',
+      vid_1: 'vid_1__reel.mp4',
+      bef_1: 'bef_1__raw.jpg',
+      aft_1: 'aft_1__graded.jpg',
+    },
+    1700000000000
+  );
+
+  assert.equal(bundle.published, true);
+  assert.equal(bundle.publishedAt, 1700000000000);
+  assert.equal(bundle.portfolio.profilePhoto.mediaRef, './portfolio-data/media/pf_1__avatar.jpg');
+  assert.equal(bundle.portfolio.projects[0].coverMediaRef, './portfolio-data/media/cov_1__poster.png');
+  assert.deepEqual(bundle.portfolio.projects[0].additionalMediaRefs, [
+    './portfolio-data/media/slot_2__detail.jpg',
+    'https://example.com/keep.jpg',
+  ]);
+  assert.equal(bundle.portfolio.projects[0].videoUrl, './portfolio-data/media/vid_1__reel.mp4');
+  assert.equal(bundle.portfolio.projects[0].beforeMediaRef, './portfolio-data/media/bef_1__raw.jpg');
+  assert.equal(bundle.portfolio.projects[0].afterMediaRef, './portfolio-data/media/aft_1__graded.jpg');
+});
+
+test('resolvePublishedPortfolio hydrates fresh visitors and respects newer publish timestamps', () => {
+  const publishedBundle = {
+    published: true,
+    publishedAt: 2000,
+    portfolio: {
+      ...DEFAULT_PORTFOLIO,
+      personal: { ...DEFAULT_PORTFOLIO.personal, fullName: 'Published Naufal' },
+    },
+  };
+
+  // Fresh visitor with no localStorage gets published portfolio
+  const fresh = resolvePublishedPortfolio(null, 0, publishedBundle, DEFAULT_PORTFOLIO);
+  assert.equal(fresh.shouldApply, true);
+  assert.equal(fresh.data.personal.fullName, 'Published Naufal');
+
+  // Local edits are kept if no newer published bundle arrived
+  const localRaw = JSON.stringify({
+    ...DEFAULT_PORTFOLIO,
+    personal: { ...DEFAULT_PORTFOLIO.personal, fullName: 'Local Draft Naufal' },
+  });
+  const keepLocal = resolvePublishedPortfolio(localRaw, 2000, publishedBundle, DEFAULT_PORTFOLIO);
+  assert.equal(keepLocal.shouldApply, false);
+  assert.equal(keepLocal.data.personal.fullName, 'Local Draft Naufal');
+
+  // Newer published bundle overrides stale local state when publishedAt advances
+  const newerBundle = {
+    ...publishedBundle,
+    publishedAt: 3000,
+    portfolio: {
+      ...DEFAULT_PORTFOLIO,
+      personal: { ...DEFAULT_PORTFOLIO.personal, fullName: 'Updated GitHub Build' },
+    },
+  };
+  const updated = resolvePublishedPortfolio(localRaw, 2000, newerBundle, DEFAULT_PORTFOLIO);
+  assert.equal(updated.shouldApply, true);
+  assert.equal(updated.data.personal.fullName, 'Updated GitHub Build');
+});
+

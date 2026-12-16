@@ -319,3 +319,89 @@ export function validatePortfolioImport(
     };
   }
 }
+
+export const PORTFOLIO_PUBLISHED_AT_KEY = 'yellow_creative_nz_published_at_v1';
+
+export interface StaticPublishedBundle {
+  published: boolean;
+  publishedAt?: number;
+  portfolio?: Partial<YellowCreativePortfolio>;
+}
+
+/**
+ * Rewrites browser-local `idb://...` references to relative `./portfolio-data/media/<filename>`
+ * paths so all uploaded images, designs, and videos load on GitHub Pages for every visitor.
+ */
+export function buildStaticPublishBundle(
+  portfolio: YellowCreativePortfolio,
+  mediaFilenameMap: Record<string, string>,
+  publishedAt = Date.now()
+): {
+  published: true;
+  publishedAt: number;
+  portfolio: YellowCreativePortfolio;
+} {
+  const rewriteRef = (ref: string): string => {
+    if (!ref || !ref.startsWith('idb://')) return ref;
+    const id = ref.slice('idb://'.length);
+    const filename = mediaFilenameMap[id];
+    return filename ? `./portfolio-data/media/${filename}` : '';
+  };
+
+  return {
+    published: true,
+    publishedAt,
+    portfolio: {
+      ...portfolio,
+      profilePhoto: {
+        ...portfolio.profilePhoto,
+        mediaRef: rewriteRef(portfolio.profilePhoto.mediaRef),
+      },
+      projects: portfolio.projects.map((project) => ({
+        ...project,
+        coverMediaRef: rewriteRef(project.coverMediaRef),
+        additionalMediaRefs: project.additionalMediaRefs.map(rewriteRef),
+        videoUrl: rewriteRef(project.videoUrl),
+        beforeMediaRef: rewriteRef(project.beforeMediaRef),
+        afterMediaRef: rewriteRef(project.afterMediaRef),
+      })),
+    },
+  };
+}
+
+/**
+ * Resolves whether a published static `./portfolio-data/portfolio.json` bundle
+ * should hydrate the app (for fresh visitors or when a newer static publish is deployed).
+ */
+export function resolvePublishedPortfolio(
+  localSavedRaw: string | null,
+  lastSeenPublishedAt: number,
+  bundle: StaticPublishedBundle | null,
+  defaults: YellowCreativePortfolio
+): { shouldApply: boolean; data: YellowCreativePortfolio; publishedAt: number } {
+  if (!bundle || bundle.published !== true || !bundle.portfolio) {
+    return {
+      shouldApply: false,
+      data: mergePortfolioStorage(localSavedRaw, defaults),
+      publishedAt: lastSeenPublishedAt,
+    };
+  }
+
+  const incomingTs = typeof bundle.publishedAt === 'number' ? bundle.publishedAt : 0;
+  const hasLocalEdits = Boolean(localSavedRaw && localSavedRaw.trim().length > 0);
+
+  if (!hasLocalEdits || incomingTs > lastSeenPublishedAt) {
+    return {
+      shouldApply: true,
+      data: mergePortfolioStorage(JSON.stringify(bundle.portfolio), defaults),
+      publishedAt: incomingTs || Date.now(),
+    };
+  }
+
+  return {
+    shouldApply: false,
+    data: mergePortfolioStorage(localSavedRaw, defaults),
+    publishedAt: lastSeenPublishedAt,
+  };
+}
+

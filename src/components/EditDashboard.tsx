@@ -6,6 +6,7 @@ import {
   Check,
   Copy,
   Download,
+  Globe,
   Plus,
   RotateCcw,
   Save,
@@ -21,6 +22,7 @@ import type {
   YellowCreativePortfolio,
 } from '../types/portfolio';
 import {
+  buildStaticPublishBundle,
   collectMediaRefs,
   duplicateProject,
   getVideoFormat,
@@ -343,6 +345,48 @@ export function EditDashboard({
       showNotice(`ZIP backup exported (${files.length} files including media).`);
     } catch {
       showNotice('Failed to build ZIP media backup.');
+    }
+  };
+
+  const handleExportGitHubBundle = async () => {
+    try {
+      const encoder = new TextEncoder();
+      const mediaIds = collectMediaRefs(draft);
+      const filenameMap: Record<string, string> = {};
+      const files: { path: string; data: Uint8Array }[] = [];
+
+      for (const id of mediaIds) {
+        const asset = await getMediaAsset(`idb://${id}`);
+        if (asset) {
+          const safeName = `${id}__${asset.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+          filenameMap[id] = safeName;
+          const buf = new Uint8Array(await asset.blob.arrayBuffer());
+          files.push({
+            path: `public/portfolio-data/media/${safeName}`,
+            data: buf,
+          });
+        }
+      }
+
+      const bundle = buildStaticPublishBundle(draft, filenameMap);
+      files.unshift({
+        path: 'public/portfolio-data/portfolio.json',
+        data: encoder.encode(JSON.stringify(bundle, null, 2)),
+      });
+
+      const zipBytes = buildZipArchive(files);
+      const blob = new Blob([zipBytes.buffer as ArrayBuffer], { type: 'application/zip' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `github-pages-portfolio-data-${Date.now()}.zip`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showNotice(
+        `GitHub Pages bundle exported (${files.length} files). Extract into your repo root & push.`
+      );
+    } catch {
+      showNotice('Failed to export GitHub Pages bundle.');
     }
   };
 
@@ -1867,15 +1911,38 @@ export function EditDashboard({
             <div className="space-y-5">
               <div className="p-4 rounded-xl border border-[#202020]/15 bg-[#FFF2BF]/60 space-y-2">
                 <p className="font-display text-sm font-bold text-[#202020]">
-                  How Local Browser Storage Works
+                  Why Browser Edits Are Local &amp; How to Publish to GitHub Pages
                 </p>
                 <p className="text-xs text-[#202020]/85 leading-relaxed">
-                  Text, project details, and theme settings are saved in <strong>localStorage</strong>
-                  , while uploaded portrait photos, project images, and video files are stored in{' '}
-                  <strong>IndexedDB</strong>. Changes remain saved on this browser and device after
-                  refreshing, but do not automatically sync across devices or update the deployed
-                  website for other visitors.
+                  Uploaded photos, design images, and videos live inside this browser&apos;s{' '}
+                  <strong>localStorage &amp; IndexedDB</strong>, so GitHub Pages visitors cannot see
+                  them automatically until you include them in your repository. Use{' '}
+                  <strong>Export for GitHub Pages</strong> below to download your{' '}
+                  <code className="font-mono">public/portfolio-data/</code> folder and commit it to
+                  GitHub.
                 </p>
+              </div>
+
+              <div className="p-4 rounded-xl border border-[#202020]/20 bg-white space-y-3">
+                <div className="space-y-1">
+                  <p className="font-display text-sm font-bold text-[#202020]">
+                    Publish Assets to GitHub Pages (Static Site Bundle)
+                  </p>
+                  <p className="text-xs text-[#777777] leading-relaxed">
+                    Packages your profile photo, design slots, videos, and text into{' '}
+                    <code className="font-mono">public/portfolio-data/</code> so every visitor sees
+                    all assets live on GitHub Pages.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleExportGitHubBundle}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#202020]/15 text-xs font-semibold text-[#202020] cursor-pointer hover:opacity-90"
+                  style={{ backgroundColor: draft.appearance.primaryYellow }}
+                >
+                  <Globe className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Export GitHub Pages Assets ZIP</span>
+                </button>
               </div>
 
               <div className="p-4 rounded-xl border border-[#202020]/12 bg-white space-y-3">

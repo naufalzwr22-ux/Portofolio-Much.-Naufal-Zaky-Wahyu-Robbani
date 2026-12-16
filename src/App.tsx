@@ -4,8 +4,11 @@ import { DEFAULT_PORTFOLIO } from './data/defaultPortfolio';
 import type { PortfolioProject, VideoFormat, YellowCreativePortfolio } from './types/portfolio';
 import {
   mergePortfolioStorage,
+  PORTFOLIO_PUBLISHED_AT_KEY,
   PORTFOLIO_STORAGE_KEY,
+  resolvePublishedPortfolio,
   splitProjectsByMedium,
+  type StaticPublishedBundle,
 } from './utils/portfolioLogic';
 import { clearAllMediaAssets } from './utils/mediaStorage';
 import { Navbar, type SectionId } from './components/Navbar';
@@ -56,6 +59,40 @@ export default function App() {
     () => JSON.stringify(draftPortfolio) !== JSON.stringify(savedPortfolio),
     [draftPortfolio, savedPortfolio]
   );
+
+  // Hydrate from published static GitHub Pages bundle (`public/portfolio-data/portfolio.json`) if present
+  useEffect(() => {
+    let cancelled = false;
+    fetch('./portfolio-data/portfolio.json', { cache: 'no-cache' })
+      .then((res) => (res.ok ? (res.json() as Promise<StaticPublishedBundle>) : null))
+      .then((bundle) => {
+        if (cancelled || !bundle || bundle.published !== true) return;
+        let localRaw: string | null = null;
+        let lastSeenTs = 0;
+        try {
+          localRaw = window.localStorage.getItem(PORTFOLIO_STORAGE_KEY);
+          lastSeenTs = Number(window.localStorage.getItem(PORTFOLIO_PUBLISHED_AT_KEY) || '0') || 0;
+        } catch {
+          // Ignore storage restrictions
+        }
+        const resolved = resolvePublishedPortfolio(localRaw, lastSeenTs, bundle, DEFAULT_PORTFOLIO);
+        if (!resolved.shouldApply) return;
+        setSavedPortfolio(resolved.data);
+        setDraftPortfolio(resolved.data);
+        try {
+          window.localStorage.setItem(PORTFOLIO_STORAGE_KEY, JSON.stringify(resolved.data));
+          window.localStorage.setItem(PORTFOLIO_PUBLISHED_AT_KEY, String(resolved.publishedAt));
+        } catch {
+          // Ignore storage restrictions
+        }
+      })
+      .catch(() => {
+        // Silent fallback to localStorage / defaults
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Sync appearance CSS tokens
   useEffect(() => {
