@@ -22,12 +22,12 @@ export function ProfilePhoto({
   const { src, loading } = useResolvedMedia(photo.mediaRef);
 
   return (
-    <div className="relative w-full">
+    <div className={`relative w-full max-w-full ${!compact ? 'pr-3 pb-3 sm:pr-4 sm:pb-4' : ''}`}>
       {/* Creative Offset Yellow Accent Frame */}
       {!compact && (
         <div
           aria-hidden="true"
-          className="absolute -bottom-3 -right-3 sm:-bottom-4 sm:-right-4 w-full h-full border border-[#202020]/15 pointer-events-none"
+          className="absolute inset-0 translate-x-3 translate-y-3 sm:translate-x-4 sm:translate-y-4 w-[calc(100%-0.75rem)] h-[calc(100%-0.75rem)] sm:w-[calc(100%-1rem)] sm:h-[calc(100%-1rem)] border border-[#202020]/15 pointer-events-none"
           style={{
             backgroundColor: primaryYellow,
             borderRadius: `${radiusPx}px`,
@@ -56,7 +56,7 @@ export function ProfilePhoto({
               <button
                 type="button"
                 onClick={onEditPhoto}
-                className="absolute bottom-4 right-4 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#202020]/85 text-white hover:bg-[#202020] transition-colors backdrop-blur-xs cursor-pointer"
+                className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 inline-flex items-center gap-1.5 px-3 min-h-[40px] py-2 rounded-lg text-xs font-semibold bg-[#202020]/85 text-white hover:bg-[#202020] transition-colors backdrop-blur-xs cursor-pointer"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Adjust / Replace Photo</span>
@@ -83,9 +83,9 @@ export function ProfilePhoto({
 
               <div className="space-y-1.5">
                 <p className="font-display text-lg sm:text-xl font-bold tracking-tight text-[#202020]">
-                  {loading ? 'LOADING PHOTO...' : 'UPLOAD YOUR PHOTO'}
+                  {loading ? 'LOADING PHOTO...' : onEditPhoto ? 'UPLOAD YOUR PHOTO' : 'CREATIVE PORTRAIT'}
                 </p>
-                {!compact && (
+                {!compact && onEditPhoto && (
                   <p className="text-xs sm:text-sm text-[#202020]/75 max-w-[24ch] mx-auto leading-relaxed">
                     Add your personal portrait with live crop, zoom, and position controls.
                   </p>
@@ -105,8 +105,8 @@ export function ProfilePhoto({
             </div>
 
             <div className="w-full border-t border-[#202020]/15 pt-3 flex items-center justify-between text-[11px] font-mono text-[#202020]/65">
-              <span>NO STOCK FACES</span>
-              <span>EDITABLE FRAME</span>
+              <span>PORTRAIT 4:5</span>
+              <span>{onEditPhoto ? 'EDITABLE FRAME' : 'NZ PORTFOLIO'}</span>
             </div>
           </div>
         )}

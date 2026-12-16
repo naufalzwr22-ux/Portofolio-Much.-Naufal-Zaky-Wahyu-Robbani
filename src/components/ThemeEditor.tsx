@@ -50,14 +50,14 @@ export function ThemeEditor({ appearance, onChange }: ThemeEditorProps) {
               key={p.hex}
               type="button"
               onClick={() => updateSafe({ primaryYellow: p.hex })}
-              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs border cursor-pointer ${
+              className={`inline-flex items-center gap-2 px-3 min-h-[40px] py-1.5 rounded-lg text-xs border cursor-pointer ${
                 appearance.primaryYellow.toUpperCase() === p.hex
                   ? 'border-[#202020] font-semibold'
                   : 'border-[#202020]/15'
               }`}
             >
               <span
-                className="w-3.5 h-3.5 rounded-full border border-[#202020]/20"
+                className="w-3.5 h-3.5 rounded-full border border-[#202020]/20 shrink-0"
                 style={{ backgroundColor: p.hex }}
               />
               <span>{p.label}</span>
@@ -66,52 +66,52 @@ export function ThemeEditor({ appearance, onChange }: ThemeEditorProps) {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
-          <label className="space-y-1 text-xs">
+          <label className="space-y-1 text-xs min-w-0">
             <span className="block text-[#777777]">Primary Yellow</span>
             <input
               type="color"
               value={appearance.primaryYellow}
               onChange={(e) => updateSafe({ primaryYellow: e.target.value })}
-              className="w-full h-9 rounded border border-[#202020]/15 cursor-pointer"
+              className="w-full h-11 rounded border border-[#202020]/15 cursor-pointer"
             />
           </label>
-          <label className="space-y-1 text-xs">
+          <label className="space-y-1 text-xs min-w-0">
             <span className="block text-[#777777]">Secondary Yellow</span>
             <input
               type="color"
               value={appearance.secondaryYellow}
               onChange={(e) => updateSafe({ secondaryYellow: e.target.value })}
-              className="w-full h-9 rounded border border-[#202020]/15 cursor-pointer"
+              className="w-full h-11 rounded border border-[#202020]/15 cursor-pointer"
             />
           </label>
-          <label className="space-y-1 text-xs">
+          <label className="space-y-1 text-xs min-w-0">
             <span className="block text-[#777777]">Background</span>
             <input
               type="color"
               value={appearance.backgroundColor}
               onChange={(e) => updateSafe({ backgroundColor: e.target.value })}
-              className="w-full h-9 rounded border border-[#202020]/15 cursor-pointer"
+              className="w-full h-11 rounded border border-[#202020]/15 cursor-pointer"
             />
           </label>
-          <label className="space-y-1 text-xs">
+          <label className="space-y-1 text-xs min-w-0">
             <span className="block text-[#777777]">Text Color</span>
             <input
               type="color"
               value={appearance.textColor}
               onChange={(e) => updateSafe({ textColor: e.target.value })}
-              className="w-full h-9 rounded border border-[#202020]/15 cursor-pointer"
+              className="w-full h-11 rounded border border-[#202020]/15 cursor-pointer"
             />
           </label>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          <span className="text-[11px] text-[#777777]">Quick Background:</span>
+          <span className="text-[11px] text-[#777777] w-full sm:w-auto">Quick Background:</span>
           {BG_PRESETS.map((bg) => (
             <button
               key={bg.hex}
               type="button"
               onClick={() => updateSafe({ backgroundColor: bg.hex })}
-              className="px-2.5 py-1 rounded border border-[#202020]/15 text-[11px] font-medium cursor-pointer"
+              className="px-3 min-h-[38px] py-1.5 rounded border border-[#202020]/15 text-xs font-medium cursor-pointer"
               style={{ backgroundColor: bg.hex, color: '#202020' }}
             >
               {bg.label}
@@ -145,7 +145,7 @@ export function ThemeEditor({ appearance, onChange }: ThemeEditorProps) {
             onChange={(e) =>
               updateSafe({ typography: e.target.value as TypographyPreset })
             }
-            className="w-full px-3 py-2 rounded-lg border border-[#202020]/15 bg-[#FAFAF7] text-xs text-[#202020]"
+            className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-[#202020]/15 bg-[#FAFAF7] text-base sm:text-xs text-[#202020]"
           >
             <option value="editorial-bricolage">
               Bricolage Grotesque + DM Sans (Editorial Default)
@@ -163,7 +163,7 @@ export function ThemeEditor({ appearance, onChange }: ThemeEditorProps) {
           <span className="block text-xs font-semibold text-[#202020] mb-2">
             Border Radius Style
           </span>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 min-[400px]:grid-cols-3 gap-2">
             {(
               [
                 { id: 'sharp', label: 'Sharp (6px)' },
@@ -175,7 +175,7 @@ export function ThemeEditor({ appearance, onChange }: ThemeEditorProps) {
                 key={opt.id}
                 type="button"
                 onClick={() => updateSafe({ radius: opt.id })}
-                className={`px-3 py-2 rounded-lg text-xs border cursor-pointer ${
+                className={`min-h-[44px] px-3 py-2 rounded-lg text-xs border cursor-pointer ${
                   appearance.radius === opt.id
                     ? 'border-[#202020] bg-[#FFD43B] font-semibold text-[#202020]'
                     : 'border-[#202020]/15 bg-[#FAFAF7] text-[#202020]'

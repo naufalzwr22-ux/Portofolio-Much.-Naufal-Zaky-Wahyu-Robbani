@@ -1,0 +1,341 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner() {
+      return isEmailVerified()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'owner';
+    }
+
+    function isValidOptionalString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isValidNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isValidProfilePayload(data) {
+      return data.keys().hasAll(['personal', 'hero', 'profilePhoto', 'ownerUid', 'updatedAt'])
+        && data.keys().hasOnly(['personal', 'hero', 'profilePhoto', 'ownerUid', 'updatedAt'])
+        && data.ownerUid == request.auth.uid
+        && data.updatedAt == request.time
+        && data.personal is map
+        && data.personal.keys().hasAll([
+          'initials', 'fullName', 'professionalTitle', 'professionalDescription',
+          'education', 'creativeInterests', 'aboutTitle', 'aboutBody', 'showPhotoInAbout'
+        ])
+        && data.personal.keys().hasOnly([
+          'initials', 'fullName', 'professionalTitle', 'professionalDescription',
+          'education', 'creativeInterests', 'aboutTitle', 'aboutBody', 'showPhotoInAbout'
+        ])
+        && isValidNonEmptyString(data.personal.initials, 16)
+        && isValidNonEmptyString(data.personal.fullName, 160)
+        && isValidOptionalString(data.personal.professionalTitle, 200)
+        && isValidOptionalString(data.personal.professionalDescription, 400)
+        && isValidOptionalString(data.personal.education, 200)
+        && data.personal.creativeInterests is list
+        && data.personal.creativeInterests.size() <= 30
+        && (data.personal.creativeInterests.size() == 0 || data.personal.creativeInterests[0] is string)
+        && isValidOptionalString(data.personal.aboutTitle, 200)
+        && isValidOptionalString(data.personal.aboutBody, 6000)
+        && data.personal.showPhotoInAbout is bool
+        && data.hero is map
+        && data.hero.keys().hasAll([
+          'sectionLabel', 'headlineLines', 'highlightedWords',
+          'supportingDescription', 'exploreButtonLabel', 'contactButtonLabel', 'layout'
+        ])
+        && data.hero.keys().hasOnly([
+          'sectionLabel', 'headlineLines', 'highlightedWords',
+          'supportingDescription', 'exploreButtonLabel', 'contactButtonLabel', 'layout'
+        ])
+        && isValidOptionalString(data.hero.sectionLabel, 120)
+        && data.hero.headlineLines is list
+        && data.hero.headlineLines.size() <= 6
+        && (data.hero.headlineLines.size() == 0 || data.hero.headlineLines[0] is string)
+        && isValidOptionalString(data.hero.highlightedWords, 200)
+        && isValidOptionalString(data.hero.supportingDescription, 1000)
+        && isValidOptionalString(data.hero.exploreButtonLabel, 80)
+        && isValidOptionalString(data.hero.contactButtonLabel, 80)
+        && data.hero.layout in ['text-left', 'photo-left']
+        && data.profilePhoto is map
+        && data.profilePhoto.keys().hasAll(['mediaRef', 'zoom', 'offsetX', 'offsetY', 'altText'])
+        && data.profilePhoto.keys().hasOnly(['mediaRef', 'zoom', 'offsetX', 'offsetY', 'altText'])
+        && isValidOptionalString(data.profilePhoto.mediaRef, 2000)
+        && data.profilePhoto.zoom is number && data.profilePhoto.zoom >= 0.5 && data.profilePhoto.zoom <= 4
+        && data.profilePhoto.offsetX is number && data.profilePhoto.offsetX >= -100 && data.profilePhoto.offsetX <= 100
+        && data.profilePhoto.offsetY is number && data.profilePhoto.offsetY >= -100 && data.profilePhoto.offsetY <= 100
+        && isValidOptionalString(data.profilePhoto.altText, 240);
+    }
+
+    function isValidProjectPayload(data, projectId) {
+      return data.keys().hasAll([
+          'id', 'title', 'category', 'contextLabel', 'shortDescription', 'toolsUsed',
+          'overview', 'creativeObjective', 'role', 'creativeProcess',
+          'coverMediaRef', 'additionalMediaRefs', 'videoUrl',
+          'beforeMediaRef', 'afterMediaRef', 'processNotes',
+          'typographyDetails', 'colorPalette', 'featured', 'isPlaceholder',
+          'sortOrder', 'ownerUid', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'category', 'videoFormat', 'contextLabel', 'shortDescription', 'toolsUsed',
+          'overview', 'creativeObjective', 'role', 'creativeProcess',
+          'coverMediaRef', 'additionalMediaRefs', 'videoUrl',
+          'beforeMediaRef', 'afterMediaRef', 'processNotes',
+          'typographyDetails', 'colorPalette', 'featured', 'isPlaceholder',
+          'sortOrder', 'ownerUid', 'updatedAt'
+        ])
+        && data.id == projectId
+        && data.ownerUid == request.auth.uid
+        && data.updatedAt == request.time
+        && isValidNonEmptyString(data.title, 200)
+        && data.category in [
+          'Graphic Design', 'Video Editing', 'Photo Editing', 'Photography', 'Social Media Content'
+        ]
+        && (!data.keys().hasAny(['videoFormat']) || data.videoFormat in ['', 'short-vertical', 'long-horizontal'])
+        && isValidOptionalString(data.contextLabel, 120)
+        && isValidOptionalString(data.shortDescription, 1000)
+        && isValidOptionalString(data.toolsUsed, 400)
+        && isValidOptionalString(data.overview, 4000)
+        && isValidOptionalString(data.creativeObjective, 2000)
+        && isValidOptionalString(data.role, 200)
+        && isValidOptionalString(data.creativeProcess, 4000)
+        && isValidOptionalString(data.coverMediaRef, 2000)
+        && data.additionalMediaRefs is list
+        && data.additionalMediaRefs.size() <= 30
+        && (data.additionalMediaRefs.size() == 0 || data.additionalMediaRefs[0] is string)
+        && isValidOptionalString(data.videoUrl, 2000)
+        && isValidOptionalString(data.beforeMediaRef, 2000)
+        && isValidOptionalString(data.afterMediaRef, 2000)
+        && isValidOptionalString(data.processNotes, 2000)
+        && isValidOptionalString(data.typographyDetails, 600)
+        && data.colorPalette is list
+        && data.colorPalette.size() <= 12
+        && (data.colorPalette.size() == 0 || data.colorPalette[0] is string)
+        && data.featured is bool
+        && data.isPlaceholder is bool
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000;
+    }
+
+    function isValidSkillsPayload(data) {
+      return data.keys().hasAll(['skillGroups', 'softwareTools', 'processSteps', 'ownerUid', 'updatedAt'])
+        && data.keys().hasOnly(['skillGroups', 'softwareTools', 'processSteps', 'ownerUid', 'updatedAt'])
+        && data.ownerUid == request.auth.uid
+        && data.updatedAt == request.time
+        && data.skillGroups is list && data.skillGroups.size() <= 20
+        && (data.skillGroups.size() == 0 || data.skillGroups[0] is map)
+        && data.softwareTools is list && data.softwareTools.size() <= 40
+        && (data.softwareTools.size() == 0 || data.softwareTools[0] is map)
+        && data.processSteps is list && data.processSteps.size() <= 12
+        && (data.processSteps.size() == 0 || data.processSteps[0] is map);
+    }
+
+    function isValidContactPayload(data) {
+      return data.keys().hasAll(['contact', 'ownerUid', 'updatedAt'])
+        && data.keys().hasOnly(['contact', 'ownerUid', 'updatedAt'])
+        && data.ownerUid == request.auth.uid
+        && data.updatedAt == request.time
+        && data.contact is map
+        && data.contact.keys().hasAll([
+          'headline', 'supportingText', 'email', 'whatsapp',
+          'linkedin', 'instagram', 'behance', 'otherLink', 'ctaButtonLabel'
+        ])
+        && data.contact.keys().hasOnly([
+          'headline', 'supportingText', 'email', 'whatsapp',
+          'linkedin', 'instagram', 'behance', 'otherLink', 'ctaButtonLabel'
+        ])
+        && isValidOptionalString(data.contact.headline, 200)
+        && isValidOptionalString(data.contact.supportingText, 600)
+        && isValidOptionalString(data.contact.email, 200)
+        && isValidOptionalString(data.contact.whatsapp, 60)
+        && isValidOptionalString(data.contact.linkedin, 400)
+        && isValidOptionalString(data.contact.instagram, 400)
+        && isValidOptionalString(data.contact.behance, 400)
+        && isValidOptionalString(data.contact.otherLink, 400)
+        && isValidOptionalString(data.contact.ctaButtonLabel, 80);
+    }
+
+    function isValidSettingsPayload(data) {
+      return data.keys().hasAll(['appearance', 'version', 'publishedAt', 'ownerUid', 'updatedAt'])
+        && data.keys().hasOnly(['appearance', 'version', 'publishedAt', 'ownerUid', 'updatedAt'])
+        && data.ownerUid == request.auth.uid
+        && data.updatedAt == request.time
+        && data.version is number && data.version >= 1 && data.version <= 1000
+        && data.publishedAt is number && data.publishedAt >= 0
+        && data.appearance is map
+        && data.appearance.keys().hasAll([
+          'primaryYellow', 'secondaryYellow', 'backgroundColor', 'textColor', 'radius', 'typography'
+        ])
+        && data.appearance.keys().hasOnly([
+          'primaryYellow', 'secondaryYellow', 'backgroundColor', 'textColor', 'radius', 'typography'
+        ])
+        && isValidNonEmptyString(data.appearance.primaryYellow, 24)
+        && isValidNonEmptyString(data.appearance.secondaryYellow, 24)
+        && isValidNonEmptyString(data.appearance.backgroundColor, 24)
+        && isValidNonEmptyString(data.appearance.textColor, 24)
+        && data.appearance.radius in ['sharp', 'editorial', 'soft']
+        && data.appearance.typography in ['editorial-bricolage', 'modern-manrope', 'studio-jakarta'];
+    }
+
+    function isValidMediaPayload(data, mediaId) {
+      return data.keys().hasAll(['id', 'name', 'mimeType', 'dataUrl', 'sizeBytes', 'ownerUid', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'mimeType', 'dataUrl', 'sizeBytes', 'ownerUid', 'updatedAt'])
+        && data.id == mediaId
+        && data.ownerUid == request.auth.uid
+        && data.updatedAt == request.time
+        && isValidNonEmptyString(data.name, 200)
+        && data.mimeType in ['image/jpeg', 'image/png', 'image/webp']
+        && data.dataUrl is string && data.dataUrl.size() >= 10 && data.dataUrl.size() <= 900000
+        && data.sizeBytes is number && data.sizeBytes > 0 && data.sizeBytes <= 900000;
+    }
+
+    // 3. Admins Allowlist (Strict read-self only, zero client writes)
+    match /admins/{adminUid} {
+      allow get: if isEmailVerified() && isValidId(adminUid) && request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+
+    // 4. Published Portfolio Sections (Public read-only, Owner-only write)
+    match /portfolio_profile/{docId} {
+      allow get: if isValidId(docId) && docId == 'main';
+      allow list: if false;
+      allow create: if isEmailVerified()
+        && isValidId(docId)
+        && docId == 'main'
+        && isValidProfilePayload(incoming())
+        && isOwner();
+      allow update: if isEmailVerified()
+        && isValidId(docId)
+        && docId == 'main'
+        && isValidProfilePayload(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'personal', 'hero', 'profilePhoto', 'ownerUid', 'updatedAt'
+        ])
+        && isOwner();
+      allow delete: if false;
+    }
+
+    match /portfolio_projects/{projectId} {
+      allow get: if isValidId(projectId);
+      allow list: if request.query.limit <= 100;
+      allow create: if isEmailVerified()
+        && isValidId(projectId)
+        && isValidProjectPayload(incoming(), projectId)
+        && isOwner();
+      allow update: if isEmailVerified()
+        && isValidId(projectId)
+        && isValidProjectPayload(incoming(), projectId)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'id', 'title', 'category', 'videoFormat', 'contextLabel', 'shortDescription', 'toolsUsed',
+          'overview', 'creativeObjective', 'role', 'creativeProcess',
+          'coverMediaRef', 'additionalMediaRefs', 'videoUrl',
+          'beforeMediaRef', 'afterMediaRef', 'processNotes',
+          'typographyDetails', 'colorPalette', 'featured', 'isPlaceholder',
+          'sortOrder', 'ownerUid', 'updatedAt'
+        ])
+        && incoming().id == existing().id
+        && isOwner();
+      allow delete: if isEmailVerified() && isValidId(projectId) && isOwner();
+    }
+
+    match /portfolio_skills/{docId} {
+      allow get: if isValidId(docId) && docId == 'main';
+      allow list: if false;
+      allow create: if isEmailVerified()
+        && isValidId(docId)
+        && docId == 'main'
+        && isValidSkillsPayload(incoming())
+        && isOwner();
+      allow update: if isEmailVerified()
+        && isValidId(docId)
+        && docId == 'main'
+        && isValidSkillsPayload(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'skillGroups', 'softwareTools', 'processSteps', 'ownerUid', 'updatedAt'
+        ])
+        && isOwner();
+      allow delete: if false;
+    }
+
+    match /portfolio_contact/{docId} {
+      allow get: if isValidId(docId) && docId == 'main';
+      allow list: if false;
+      allow create: if isEmailVerified()
+        && isValidId(docId)
+        && docId == 'main'
+        && isValidContactPayload(incoming())
+        && isOwner();
+      allow update: if isEmailVerified()
+        && isValidId(docId)
+        && docId == 'main'
+        && isValidContactPayload(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['contact', 'ownerUid', 'updatedAt'])
+        && isOwner();
+      allow delete: if false;
+    }
+
+    match /portfolio_settings/{docId} {
+      allow get: if isValidId(docId) && docId == 'main';
+      allow list: if false;
+      allow create: if isEmailVerified()
+        && isValidId(docId)
+        && docId == 'main'
+        && isValidSettingsPayload(incoming())
+        && isOwner();
+      allow update: if isEmailVerified()
+        && isValidId(docId)
+        && docId == 'main'
+        && isValidSettingsPayload(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'appearance', 'version', 'publishedAt', 'ownerUid', 'updatedAt'
+        ])
+        && isOwner();
+      allow delete: if false;
+    }
+
+    match /portfolio_media/{mediaId} {
+      allow get: if isValidId(mediaId);
+      allow list: if false;
+      allow create: if isEmailVerified()
+        && isValidId(mediaId)
+        && isValidMediaPayload(incoming(), mediaId)
+        && isOwner();
+      allow update: if isEmailVerified()
+        && isValidId(mediaId)
+        && isValidMediaPayload(incoming(), mediaId)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'id', 'name', 'mimeType', 'dataUrl', 'sizeBytes', 'ownerUid', 'updatedAt'
+        ])
+        && incoming().id == existing().id
+        && isOwner();
+      allow delete: if isEmailVerified() && isValidId(mediaId) && isOwner();
+    }
+  }
+}

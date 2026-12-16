@@ -1,0 +1,321 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized portfolio administrator allowlist record keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["owner"],
+          "description": "Authoritative owner role identifier."
+        }
+      },
+      "required": ["role"]
+    },
+    "PortfolioProfile": {
+      "title": "PortfolioProfile",
+      "description": "Public personal biography, hero section copy, and profile portrait configuration.",
+      "type": "object",
+      "properties": {
+        "personal": {
+          "type": "object",
+          "description": "Name, title, education, creative interests, and About Me copy."
+        },
+        "hero": {
+          "type": "object",
+          "description": "Hero headline lines, highlighted words, CTA labels, and layout preset."
+        },
+        "profilePhoto": {
+          "type": "object",
+          "description": "Profile portrait media reference, zoom, and framing offsets."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["personal", "hero", "profilePhoto", "ownerUid", "updatedAt"]
+    },
+    "PortfolioProject": {
+      "title": "PortfolioProject",
+      "description": "Individual graphic design, photo editing, photography, social media, or video editing project.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Graphic Design",
+            "Video Editing",
+            "Photo Editing",
+            "Photography",
+            "Social Media Content"
+          ]
+        },
+        "videoFormat": {
+          "type": "string",
+          "enum": ["", "short-vertical", "long-horizontal"]
+        },
+        "contextLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "shortDescription": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "toolsUsed": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "overview": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "creativeObjective": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "role": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "creativeProcess": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "coverMediaRef": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "additionalMediaRefs": {
+          "type": "array"
+        },
+        "videoUrl": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "beforeMediaRef": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "afterMediaRef": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "processNotes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "typographyDetails": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "colorPalette": {
+          "type": "array"
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "isPlaceholder": {
+          "type": "boolean"
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "category",
+        "contextLabel",
+        "shortDescription",
+        "toolsUsed",
+        "overview",
+        "creativeObjective",
+        "role",
+        "creativeProcess",
+        "coverMediaRef",
+        "additionalMediaRefs",
+        "videoUrl",
+        "beforeMediaRef",
+        "afterMediaRef",
+        "processNotes",
+        "typographyDetails",
+        "colorPalette",
+        "featured",
+        "isPlaceholder",
+        "sortOrder",
+        "ownerUid",
+        "updatedAt"
+      ]
+    },
+    "PortfolioSkills": {
+      "title": "PortfolioSkills",
+      "description": "Skill groups, software tools, and creative process workflow steps.",
+      "type": "object",
+      "properties": {
+        "skillGroups": {
+          "type": "array"
+        },
+        "softwareTools": {
+          "type": "array"
+        },
+        "processSteps": {
+          "type": "array"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["skillGroups", "softwareTools", "processSteps", "ownerUid", "updatedAt"]
+    },
+    "PortfolioContact": {
+      "title": "PortfolioContact",
+      "description": "Public recruiter and collaborator contact details and social links.",
+      "type": "object",
+      "properties": {
+        "contact": {
+          "type": "object"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["contact", "ownerUid", "updatedAt"]
+    },
+    "PortfolioSettings": {
+      "title": "PortfolioSettings",
+      "description": "Theme colors, border radius preset, typography preset, and publish metadata.",
+      "type": "object",
+      "properties": {
+        "appearance": {
+          "type": "object"
+        },
+        "version": {
+          "type": "number"
+        },
+        "publishedAt": {
+          "type": "number"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["appearance", "version", "publishedAt", "ownerUid", "updatedAt"]
+    },
+    "PortfolioMediaAsset": {
+      "title": "PortfolioMediaAsset",
+      "description": "Published compressed image asset stored in Firestore for cross-device portfolio sync when Storage bucket is unavailable.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/jpeg", "image/png", "image/webp"]
+        },
+        "dataUrl": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 900000
+        },
+        "sizeBytes": {
+          "type": "number"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "mimeType", "dataUrl", "sizeBytes", "ownerUid", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Owner authorization allowlist keyed by Firebase Auth UID. Managed out-of-band in Firebase Console; never client-writable."
+    },
+    "/portfolio_profile/{docId}": {
+      "schema": { "$ref": "#/entities/PortfolioProfile" },
+      "description": "Public personal info, hero config, and portrait settings ('main' document)."
+    },
+    "/portfolio_projects/{projectId}": {
+      "schema": { "$ref": "#/entities/PortfolioProject" },
+      "description": "Publicly readable, owner-managed visual design and video editing project documents."
+    },
+    "/portfolio_skills/{docId}": {
+      "schema": { "$ref": "#/entities/PortfolioSkills" },
+      "description": "Publicly readable, owner-managed skills, software tools, and creative process steps ('main' document)."
+    },
+    "/portfolio_contact/{docId}": {
+      "schema": { "$ref": "#/entities/PortfolioContact" },
+      "description": "Publicly readable, owner-managed recruiter contact details and social links ('main' document)."
+    },
+    "/portfolio_settings/{docId}": {
+      "schema": { "$ref": "#/entities/PortfolioSettings" },
+      "description": "Publicly readable, owner-managed theme appearance and version settings ('main' document)."
+    },
+    "/portfolio_media/{mediaId}": {
+      "schema": { "$ref": "#/entities/PortfolioMediaAsset" },
+      "description": "Owner-uploaded compressed image assets readable by public portfolio visitors via direct mediaId lookup."
+    }
+  }
+}

@@ -7,6 +7,7 @@ import {
   Copy,
   Download,
   Globe,
+  LogOut,
   Plus,
   RotateCcw,
   Save,
@@ -38,6 +39,7 @@ import {
 } from '../utils/mediaStorage';
 import { buildZipArchive, parseZipArchive } from '../utils/zipBackup';
 import { useResolvedMedia } from '../hooks/useResolvedMedia';
+import { uploadRemoteMediaAsset } from '../services/portfolioFirestore';
 import { ImageUploader } from './ImageUploader';
 import { VideoUploader } from './VideoUploader';
 import { ThemeEditor } from './ThemeEditor';
@@ -58,10 +60,14 @@ interface EditDashboardProps {
   initialProjectId?: string | null;
   draft: YellowCreativePortfolio;
   hasUnsavedChanges: boolean;
+  ownerUid?: string;
+  ownerEmail?: string | null;
+  savingCloud?: boolean;
   onUpdateDraft: (next: YellowCreativePortfolio) => void;
-  onSaveChanges: () => void;
+  onSaveChanges: () => Promise<void> | void;
   onCancelChanges: () => void;
   onRestoreDefaults: () => Promise<void>;
+  onLogout?: () => Promise<void>;
   onClose: () => void;
 }
 
@@ -90,10 +96,14 @@ export function EditDashboard({
   initialProjectId,
   draft,
   hasUnsavedChanges,
+  ownerUid,
+  ownerEmail,
+  savingCloud = false,
   onUpdateDraft,
   onSaveChanges,
   onCancelChanges,
   onRestoreDefaults,
+  onLogout,
   onClose,
 }: EditDashboardProps) {
   const [activeTab, setActiveTab] = useState<EditorSectionTab>(initialTab);
@@ -142,7 +152,9 @@ export function EditDashboard({
     }
     try {
       const optimized = await optimizeImageFile(file, 1600);
-      const ref = await saveMediaAsset(optimized, file.name);
+      const ref = ownerUid
+        ? await uploadRemoteMediaAsset(optimized, file.name, ownerUid)
+        : await saveMediaAsset(optimized, file.name);
       onUpdateDraft({
         ...draft,
         profilePhoto: {
@@ -153,9 +165,11 @@ export function EditDashboard({
           offsetY: 0,
         },
       });
-      showNotice('Portrait uploaded. Adjust zoom or position below, then click Save Changes.');
-    } catch {
-      showNotice('Failed to store portrait image in browser storage.');
+      showNotice('Portrait uploaded. Adjust zoom or position below, then click Save & Publish.');
+    } catch (err) {
+      showNotice(
+        err instanceof Error ? err.message : 'Failed to upload portrait image.'
+      );
     } finally {
       e.target.value = '';
     }
@@ -171,7 +185,9 @@ export function EditDashboard({
         draft.profilePhoto.offsetX,
         draft.profilePhoto.offsetY
       );
-      const ref = await saveMediaAsset(croppedBlob, 'cropped-portrait.jpg');
+      const ref = ownerUid
+        ? await uploadRemoteMediaAsset(croppedBlob, 'cropped-portrait.jpg', ownerUid)
+        : await saveMediaAsset(croppedBlob, 'cropped-portrait.jpg');
       onUpdateDraft({
         ...draft,
         profilePhoto: {
@@ -182,7 +198,7 @@ export function EditDashboard({
           offsetY: 0,
         },
       });
-      showNotice('Crop applied to 4:5 portrait!');
+      showNotice('Crop applied to portrait! Click Save & Publish to keep.');
     } catch {
       showNotice('Could not apply crop to this image source.');
     } finally {
@@ -261,8 +277,10 @@ export function EditDashboard({
       let coverRef = project.coverMediaRef;
       for (const file of files) {
         if (!file.type.startsWith('image/')) continue;
-        const optimized = await optimizeImageFile(file, 1800);
-        const ref = await saveMediaAsset(optimized, file.name);
+        const optimized = await optimizeImageFile(file, 1600);
+        const ref = ownerUid
+          ? await uploadRemoteMediaAsset(optimized, file.name, ownerUid)
+          : await saveMediaAsset(optimized, file.name);
         if (!coverRef) {
           coverRef = ref;
         } else {
@@ -274,9 +292,9 @@ export function EditDashboard({
         additionalMediaRefs: [...project.additionalMediaRefs, ...addedRefs],
         isPlaceholder: false,
       });
-      showNotice(`Added ${files.length} image slot(s). Click Save Changes to persist.`);
-    } catch {
-      showNotice('Could not upload some images.');
+      showNotice(`Added ${files.length} image slot(s). Click Save & Publish to persist.`);
+    } catch (err) {
+      showNotice(err instanceof Error ? err.message : 'Could not upload some images.');
     } finally {
       e.target.value = '';
     }
@@ -437,51 +455,66 @@ export function EditDashboard({
       aria-label="Edit Portfolio Dashboard"
       className="fixed inset-0 z-50 flex justify-end bg-[#202020]/55 backdrop-blur-xs"
     >
-      <div className="w-full max-w-3xl bg-[#FAFAF7] text-[#202020] border-l border-[#202020]/20 h-full flex flex-col shadow-2xl">
+      <div className="w-full max-w-3xl bg-[#FAFAF7] text-[#202020] border-l border-[#202020]/20 h-[100dvh] flex flex-col shadow-2xl overflow-hidden">
         {/* Top Bar */}
-        <div className="px-6 py-4 bg-white border-b border-[#202020]/12 flex items-center justify-between gap-4">
-          <div className="space-y-0.5">
-            <div className="flex items-center gap-2.5">
-              <h2 className="font-display text-lg font-bold text-[#202020]">
+        <div className="px-4 py-3 sm:px-6 sm:py-4 bg-white border-b border-[#202020]/12 flex items-center justify-between gap-3 shrink-0">
+          <div className="space-y-0.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-display text-base sm:text-lg font-bold text-[#202020]">
                 Edit Portfolio Mode
               </h2>
               {hasUnsavedChanges && (
-                <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-[#FFD43B] text-[#202020]">
+                <span className="text-[10px] sm:text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-[#FFD43B] text-[#202020]">
                   UNSAVED CHANGES
                 </span>
               )}
             </div>
-            <p className="text-xs text-[#777777]">
-              Live preview updates immediately. Click Save Changes to keep your edits.
+            <p className="text-xs text-[#777777] leading-snug truncate">
+              {ownerEmail
+                ? `Signed in as ${ownerEmail} · Click Save & Publish to update the live site.`
+                : 'Live preview updates immediately. Click Save & Publish to keep your edits.'}
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close Edit Portfolio"
-            className="w-9 h-9 rounded-lg border border-[#202020]/15 flex items-center justify-center hover:bg-[#202020]/5 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {onLogout && (
+              <button
+                type="button"
+                onClick={() => void onLogout()}
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg border border-[#202020]/15 bg-[#FAFAF7] hover:bg-rose-50 hover:text-rose-700 text-xs font-semibold text-[#202020] cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Logout</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close Edit Portfolio"
+              className="w-11 h-11 rounded-lg border border-[#202020]/15 flex items-center justify-center hover:bg-[#202020]/5 cursor-pointer shrink-0"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Status Notification */}
         {notice && (
           <div
             role="status"
-            className="px-6 py-2.5 text-xs font-medium bg-[#202020] text-white flex items-center gap-2"
+            className="px-4 sm:px-6 py-2.5 text-xs font-medium bg-[#202020] text-white flex items-center gap-2 shrink-0"
           >
-            <Check className="w-3.5 h-3.5 text-[#FFD43B]" aria-hidden="true" />
-            <span>{notice}</span>
+            <Check className="w-3.5 h-3.5 text-[#FFD43B] shrink-0" aria-hidden="true" />
+            <span className="break-words">{notice}</span>
           </div>
         )}
 
-        {/* Navigation Tabs */}
+        {/* Navigation Tabs — wraps cleanly on mobile so every section is immediately reachable without overflow */}
         <div
           role="tablist"
           aria-label="Edit portfolio sections"
-          className="px-6 py-2.5 bg-white border-b border-[#202020]/10 flex items-center gap-1 overflow-x-auto flex-nowrap"
+          className="px-3.5 py-2 sm:px-6 sm:py-2.5 bg-white border-b border-[#202020]/10 flex flex-wrap sm:flex-nowrap sm:overflow-x-auto items-center gap-1.5 shrink-0"
         >
           {TABS.map((tab) => {
             const active = activeTab === tab.id;
@@ -492,7 +525,7 @@ export function EditDashboard({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveTab(tab.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                className={`min-h-[34px] sm:min-h-[40px] px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   active
                     ? 'text-[#202020] font-semibold'
                     : 'text-[#777777] hover:text-[#202020] hover:bg-[#FAFAF7]'
@@ -506,7 +539,7 @@ export function EditDashboard({
         </div>
 
         {/* Scrollable Editor Content */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-5 sm:space-y-6">
           {/* TAB: PERSONAL & ABOUT */}
           {activeTab === 'personal' && (
             <div className="space-y-5">
@@ -684,9 +717,9 @@ export function EditDashboard({
           {/* TAB: PROFILE PHOTO */}
           {activeTab === 'photo' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-xl border border-[#202020]/12 bg-white space-y-5">
+              <div className="p-4 sm:p-5 rounded-xl border border-[#202020]/12 bg-white space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="font-display text-base font-bold text-[#202020]">
                       Square Navbar Profile Photo
                     </h3>
@@ -710,7 +743,7 @@ export function EditDashboard({
                           },
                         })
                       }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-rose-600 border border-rose-200 hover:bg-rose-50 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 min-h-[40px] py-1.5 rounded-lg text-xs font-medium text-rose-600 border border-rose-200 hover:bg-rose-50 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>Remove Photo</span>
@@ -719,7 +752,7 @@ export function EditDashboard({
                 </div>
 
                 {/* Live Navbar Square Preview */}
-                <div className="p-3.5 rounded-xl bg-[#FAFAF7] border border-[#202020]/10 flex items-center justify-between gap-4">
+                <div className="p-3.5 rounded-xl bg-[#FAFAF7] border border-[#202020]/10 flex flex-wrap items-center justify-between gap-3">
                   <span className="text-xs text-[#777777]">Top Bar Live Preview:</span>
                   <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg bg-white border border-[#202020]/10">
                     <div
@@ -750,7 +783,7 @@ export function EditDashboard({
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-6 items-start">
                   {/* Real-Time Square Framing Preview */}
                   <div className="sm:col-span-5 flex flex-col items-center gap-3">
-                    <div className="w-44 h-44 rounded-xl overflow-hidden border-2 border-[#202020]/20 bg-[#FFF2BF] relative shadow-sm">
+                    <div className="w-40 h-40 sm:w-44 sm:h-44 max-w-full aspect-square rounded-xl overflow-hidden border-2 border-[#202020]/20 bg-[#FFF2BF] relative shadow-sm">
                       {resolvedPortrait.src ? (
                         <img
                           src={resolvedPortrait.src}
@@ -774,8 +807,8 @@ export function EditDashboard({
                   </div>
 
                   {/* Upload & Crop Controls */}
-                  <div className="sm:col-span-7 space-y-4">
-                    <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold text-[#202020] border border-[#202020]/15 cursor-pointer" style={{ backgroundColor: draft.appearance.primaryYellow }}>
+                  <div className="sm:col-span-7 space-y-4 min-w-0">
+                    <label className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 min-h-[44px] py-2.5 rounded-lg text-xs font-semibold text-[#202020] border border-[#202020]/15 cursor-pointer" style={{ backgroundColor: draft.appearance.primaryYellow }}>
                       <Upload className="w-4 h-4" />
                       <span>
                         {resolvedPortrait.src ? 'Replace Portrait Photo' : 'Upload Portrait Photo'}
@@ -810,7 +843,7 @@ export function EditDashboard({
                               },
                             })
                           }
-                          className="w-full accent-[#202020] cursor-pointer"
+                          className="w-full min-h-[36px] accent-[#202020] cursor-pointer"
                         />
                       </div>
 
@@ -835,7 +868,7 @@ export function EditDashboard({
                               },
                             })
                           }
-                          className="w-full accent-[#202020] cursor-pointer"
+                          className="w-full min-h-[36px] accent-[#202020] cursor-pointer"
                         />
                       </div>
 
@@ -860,7 +893,7 @@ export function EditDashboard({
                               },
                             })
                           }
-                          className="w-full accent-[#202020] cursor-pointer"
+                          className="w-full min-h-[36px] accent-[#202020] cursor-pointer"
                         />
                       </div>
 
@@ -878,7 +911,7 @@ export function EditDashboard({
                               },
                             })
                           }
-                          className="px-3 py-1.5 rounded-lg border border-[#202020]/15 text-xs font-medium hover:bg-[#FAFAF7] cursor-pointer"
+                          className="px-3.5 min-h-[40px] py-1.5 rounded-lg border border-[#202020]/15 text-xs font-medium hover:bg-[#FAFAF7] cursor-pointer"
                         >
                           Reset Framing
                         </button>
@@ -888,7 +921,7 @@ export function EditDashboard({
                             type="button"
                             disabled={croppingBusy}
                             onClick={handleApplyPermanentCrop}
-                            className="px-3 py-1.5 rounded-lg bg-[#202020] text-white text-xs font-semibold hover:opacity-90 cursor-pointer"
+                            className="px-3.5 min-h-[40px] py-1.5 rounded-lg bg-[#202020] text-white text-xs font-semibold hover:opacity-90 cursor-pointer"
                           >
                             {croppingBusy ? 'Cropping...' : 'Apply & Bake 4:5 Crop'}
                           </button>
@@ -1018,11 +1051,11 @@ export function EditDashboard({
 
               <div>
                 <span className="block text-xs font-medium mb-2">Hero Column Layout</span>
-                <div className="flex gap-2">
+                <div className="flex flex-col sm:flex-row gap-2">
                   {(
                     [
-                      { id: 'text-left', label: 'Intro Left · Portrait Right' },
-                      { id: 'photo-left', label: 'Portrait Left · Intro Right' },
+                      { id: 'text-left', label: 'Intro Left · Cards Right' },
+                      { id: 'photo-left', label: 'Cards Left · Intro Right' },
                     ] as { id: HeroLayoutPreset; label: string }[]
                   ).map((opt) => (
                     <button
@@ -1034,7 +1067,7 @@ export function EditDashboard({
                           hero: { ...draft.hero, layout: opt.id },
                         })
                       }
-                      className={`px-3 py-2 rounded-lg text-xs border cursor-pointer ${
+                      className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs border cursor-pointer text-left sm:text-center ${
                         draft.hero.layout === opt.id
                           ? 'border-[#202020] bg-[#FFD43B] font-semibold'
                           : 'border-[#202020]/15 bg-white'
@@ -1059,7 +1092,7 @@ export function EditDashboard({
                   <button
                     type="button"
                     onClick={() => handleAddProject('Graphic Design')}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-[#202020] border border-[#202020]/15 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 min-h-[40px] py-2 rounded-lg text-xs font-semibold text-[#202020] border border-[#202020]/15 cursor-pointer"
                     style={{ backgroundColor: draft.appearance.primaryYellow }}
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -1068,7 +1101,7 @@ export function EditDashboard({
                   <button
                     type="button"
                     onClick={() => handleAddProject('Video Editing', 'short-vertical')}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-white bg-[#202020] hover:opacity-90 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 min-h-[40px] py-2 rounded-lg text-xs font-semibold text-white bg-[#202020] hover:opacity-90 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add Short-Form (Vertical)</span>
@@ -1076,7 +1109,7 @@ export function EditDashboard({
                   <button
                     type="button"
                     onClick={() => handleAddProject('Video Editing', 'long-horizontal')}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-[#202020] bg-white border border-[#202020]/20 hover:bg-[#FAFAF7] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 min-h-[40px] py-2 rounded-lg text-xs font-semibold text-[#202020] bg-white border border-[#202020]/20 hover:bg-[#FAFAF7] cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add Long-Form (Horizontal)</span>
@@ -1097,7 +1130,7 @@ export function EditDashboard({
                   return (
                     <div
                       key={proj.id}
-                      className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border ${
+                      className={`flex flex-col min-[430px]:flex-row min-[430px]:items-center justify-between gap-2 p-2.5 sm:p-3 rounded-xl border ${
                         selected
                           ? 'border-[#202020] bg-white'
                           : 'border-[#202020]/12 bg-white/60'
@@ -1106,7 +1139,7 @@ export function EditDashboard({
                       <button
                         type="button"
                         onClick={() => setSelectedProjectId(proj.id)}
-                        className="flex-1 text-left text-xs font-medium truncate cursor-pointer"
+                        className="flex-1 min-w-0 min-h-[36px] text-left text-xs font-medium truncate cursor-pointer"
                       >
                         <span className="font-mono text-[#777777] mr-2">
                           {String(idx + 1).padStart(2, '0')}
@@ -1119,7 +1152,7 @@ export function EditDashboard({
                         )}
                       </button>
 
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div className="flex items-center justify-end gap-1 shrink-0">
                         <button
                           type="button"
                           aria-label={`Move ${proj.title} up`}
@@ -1129,7 +1162,7 @@ export function EditDashboard({
                               projects: reorderItem(draft.projects, idx, 'up'),
                             })
                           }
-                          className="p-1.5 rounded hover:bg-[#FAFAF7] cursor-pointer"
+                          className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-[#FAFAF7] cursor-pointer"
                         >
                           <ArrowUp className="w-3.5 h-3.5" />
                         </button>
@@ -1142,7 +1175,7 @@ export function EditDashboard({
                               projects: reorderItem(draft.projects, idx, 'down'),
                             })
                           }
-                          className="p-1.5 rounded hover:bg-[#FAFAF7] cursor-pointer"
+                          className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-[#FAFAF7] cursor-pointer"
                         >
                           <ArrowDown className="w-3.5 h-3.5" />
                         </button>
@@ -1154,7 +1187,7 @@ export function EditDashboard({
                             onUpdateDraft({ ...draft, projects: next });
                             showNotice('Project duplicated.');
                           }}
-                          className="p-1.5 rounded hover:bg-[#FAFAF7] cursor-pointer"
+                          className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-[#FAFAF7] cursor-pointer"
                         >
                           <Copy className="w-3.5 h-3.5" />
                         </button>
@@ -1166,7 +1199,7 @@ export function EditDashboard({
                             onUpdateDraft({ ...draft, projects: next });
                             if (selected) setSelectedProjectId(next[0]?.id ?? null);
                           }}
-                          className="p-1.5 rounded text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          className="w-9 h-9 flex items-center justify-center rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1409,6 +1442,7 @@ export function EditDashboard({
                           <VideoUploader
                             label="Upload Video File (MP4, MOV, WebM) or Paste YouTube / Vimeo URL"
                             videoUrl={activeProject.videoUrl}
+                            ownerUid={ownerUid}
                             onChange={(url) =>
                               updateProject(activeProject.id, {
                                 videoUrl: url,
@@ -1419,6 +1453,7 @@ export function EditDashboard({
                           <ImageUploader
                             label="Optional Video Poster / Thumbnail Image"
                             mediaRef={activeProject.coverMediaRef}
+                            ownerUid={ownerUid}
                             onChange={(ref) =>
                               updateProject(activeProject.id, {
                                 coverMediaRef: ref,
@@ -1474,6 +1509,7 @@ export function EditDashboard({
                           <ImageUploader
                             label="Image Slot 01 · Main Cover / Thumbnail"
                             mediaRef={activeProject.coverMediaRef}
+                            ownerUid={ownerUid}
                             onChange={(ref) =>
                               updateProject(activeProject.id, {
                                 coverMediaRef: ref,
@@ -1544,6 +1580,7 @@ export function EditDashboard({
                             <ImageUploader
                               label={`Slot ${idx + 2} Image`}
                               mediaRef={ref}
+                              ownerUid={ownerUid}
                               onChange={(nextRef) => {
                                 const arr = [...activeProject.additionalMediaRefs];
                                 arr[idx] = nextRef;
@@ -1561,6 +1598,7 @@ export function EditDashboard({
                         <ImageUploader
                           label="BEFORE Image (Optional Comparison)"
                           mediaRef={activeProject.beforeMediaRef}
+                          ownerUid={ownerUid}
                           onChange={(ref) =>
                             updateProject(activeProject.id, { beforeMediaRef: ref })
                           }
@@ -1568,6 +1606,7 @@ export function EditDashboard({
                         <ImageUploader
                           label="AFTER Image (Optional Comparison)"
                           mediaRef={activeProject.afterMediaRef}
+                          ownerUid={ownerUid}
                           onChange={(ref) =>
                             updateProject(activeProject.id, { afterMediaRef: ref })
                           }
@@ -1793,7 +1832,7 @@ export function EditDashboard({
                         next[idx] = { ...step, title: e.target.value };
                         onUpdateDraft({ ...draft, processSteps: next });
                       }}
-                      className="sm:col-span-4 px-2.5 py-1.5 rounded border border-[#202020]/15 text-xs font-bold"
+                      className="w-full min-w-0 min-h-[42px] sm:col-span-4 px-3 py-2 rounded-lg border border-[#202020]/15 text-base sm:text-xs font-bold"
                     />
                     <input
                       type="text"
@@ -1804,7 +1843,7 @@ export function EditDashboard({
                         next[idx] = { ...step, description: e.target.value };
                         onUpdateDraft({ ...draft, processSteps: next });
                       }}
-                      className="sm:col-span-8 px-2.5 py-1.5 rounded border border-[#202020]/15 text-xs"
+                      className="w-full min-w-0 min-h-[42px] sm:col-span-8 px-3 py-2 rounded-lg border border-[#202020]/15 text-base sm:text-xs"
                     />
                   </div>
                 ))}
@@ -1824,7 +1863,7 @@ export function EditDashboard({
                         contact: { ...draft.contact, email: e.target.value },
                       })
                     }
-                    className="px-3 py-2 rounded-lg border border-[#202020]/15 text-xs"
+                    className="w-full min-w-0 min-h-[42px] px-3 py-2 rounded-lg border border-[#202020]/15 text-base sm:text-xs"
                   />
                   <input
                     type="text"
@@ -1837,7 +1876,7 @@ export function EditDashboard({
                         contact: { ...draft.contact, whatsapp: e.target.value },
                       })
                     }
-                    className="px-3 py-2 rounded-lg border border-[#202020]/15 text-xs"
+                    className="w-full min-w-0 min-h-[42px] px-3 py-2 rounded-lg border border-[#202020]/15 text-base sm:text-xs"
                   />
                   <input
                     type="url"
@@ -1850,7 +1889,7 @@ export function EditDashboard({
                         contact: { ...draft.contact, linkedin: e.target.value },
                       })
                     }
-                    className="px-3 py-2 rounded-lg border border-[#202020]/15 text-xs"
+                    className="w-full min-w-0 min-h-[42px] px-3 py-2 rounded-lg border border-[#202020]/15 text-base sm:text-xs"
                   />
                   <input
                     type="url"
@@ -1863,7 +1902,7 @@ export function EditDashboard({
                         contact: { ...draft.contact, instagram: e.target.value },
                       })
                     }
-                    className="px-3 py-2 rounded-lg border border-[#202020]/15 text-xs"
+                    className="w-full min-w-0 min-h-[42px] px-3 py-2 rounded-lg border border-[#202020]/15 text-base sm:text-xs"
                   />
                   <input
                     type="url"
@@ -1876,7 +1915,7 @@ export function EditDashboard({
                         contact: { ...draft.contact, behance: e.target.value },
                       })
                     }
-                    className="px-3 py-2 rounded-lg border border-[#202020]/15 text-xs"
+                    className="w-full min-w-0 min-h-[42px] px-3 py-2 rounded-lg border border-[#202020]/15 text-base sm:text-xs"
                   />
                   <input
                     type="url"
@@ -1889,7 +1928,7 @@ export function EditDashboard({
                         contact: { ...draft.contact, otherLink: e.target.value },
                       })
                     }
-                    className="px-3 py-2 rounded-lg border border-[#202020]/15 text-xs"
+                    className="w-full min-w-0 min-h-[42px] px-3 py-2 rounded-lg border border-[#202020]/15 text-base sm:text-xs"
                   />
                 </div>
               </div>
@@ -1911,15 +1950,14 @@ export function EditDashboard({
             <div className="space-y-5">
               <div className="p-4 rounded-xl border border-[#202020]/15 bg-[#FFF2BF]/60 space-y-2">
                 <p className="font-display text-sm font-bold text-[#202020]">
-                  Why Browser Edits Are Local &amp; How to Publish to GitHub Pages
+                  Cloud Publishing &amp; Offline Backups
                 </p>
-                <p className="text-xs text-[#202020]/85 leading-relaxed">
-                  Uploaded photos, design images, and videos live inside this browser&apos;s{' '}
-                  <strong>localStorage &amp; IndexedDB</strong>, so GitHub Pages visitors cannot see
-                  them automatically until you include them in your repository. Use{' '}
-                  <strong>Export for GitHub Pages</strong> below to download your{' '}
-                  <code className="font-mono">public/portfolio-data/</code> folder and commit it to
-                  GitHub.
+                <p className="text-xs text-[#202020]/85 leading-relaxed break-words">
+                  Clicking <strong>Save &amp; Publish</strong> saves your portfolio directly to{' '}
+                  <strong>Cloud Firestore</strong> so every public visitor sees your latest updates
+                  automatically. You can also export JSON, full media ZIP archives, or static{' '}
+                  <code className="font-mono break-all">public/portfolio-data/</code> GitHub Pages
+                  bundles below.
                 </p>
               </div>
 
@@ -1928,19 +1966,19 @@ export function EditDashboard({
                   <p className="font-display text-sm font-bold text-[#202020]">
                     Publish Assets to GitHub Pages (Static Site Bundle)
                   </p>
-                  <p className="text-xs text-[#777777] leading-relaxed">
+                  <p className="text-xs text-[#777777] leading-relaxed break-words">
                     Packages your profile photo, design slots, videos, and text into{' '}
-                    <code className="font-mono">public/portfolio-data/</code> so every visitor sees
+                    <code className="font-mono break-all">public/portfolio-data/</code> so every visitor sees
                     all assets live on GitHub Pages.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={handleExportGitHubBundle}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#202020]/15 text-xs font-semibold text-[#202020] cursor-pointer hover:opacity-90"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 min-h-[44px] py-2 rounded-lg border border-[#202020]/15 text-xs font-semibold text-[#202020] cursor-pointer hover:opacity-90"
                   style={{ backgroundColor: draft.appearance.primaryYellow }}
                 >
-                  <Globe className="w-3.5 h-3.5" aria-hidden="true" />
+                  <Globe className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>Export GitHub Pages Assets ZIP</span>
                 </button>
               </div>
@@ -1953,13 +1991,13 @@ export function EditDashboard({
                   <button
                     type="button"
                     onClick={handleExportJson}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#202020]/15 bg-[#FAFAF7] hover:bg-[#FFF2BF] text-xs font-semibold cursor-pointer"
+                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[44px] py-2 rounded-lg border border-[#202020]/15 bg-[#FAFAF7] hover:bg-[#FFF2BF] text-xs font-semibold cursor-pointer whitespace-nowrap"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Export JSON</span>
                   </button>
 
-                  <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#202020]/15 bg-[#FAFAF7] hover:bg-[#FFF2BF] text-xs font-semibold cursor-pointer">
+                  <label className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[44px] py-2 rounded-lg border border-[#202020]/15 bg-[#FAFAF7] hover:bg-[#FFF2BF] text-xs font-semibold cursor-pointer whitespace-nowrap">
                     <Upload className="w-3.5 h-3.5" />
                     <span>Import JSON</span>
                     <input
@@ -1980,14 +2018,14 @@ export function EditDashboard({
                   <button
                     type="button"
                     onClick={handleExportZip}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#202020]/15 text-xs font-semibold cursor-pointer"
+                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[44px] py-2 rounded-lg border border-[#202020]/15 text-xs font-semibold cursor-pointer whitespace-nowrap"
                     style={{ backgroundColor: draft.appearance.primaryYellow }}
                   >
                     <Archive className="w-3.5 h-3.5" />
                     <span>Export Full ZIP Backup</span>
                   </button>
 
-                  <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#202020]/15 bg-[#FAFAF7] hover:bg-[#FFF2BF] text-xs font-semibold cursor-pointer">
+                  <label className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[44px] py-2 rounded-lg border border-[#202020]/15 bg-[#FAFAF7] hover:bg-[#FFF2BF] text-xs font-semibold cursor-pointer whitespace-nowrap">
                     <Upload className="w-3.5 h-3.5" />
                     <span>Import ZIP Backup</span>
                     <input
@@ -2008,7 +2046,7 @@ export function EditDashboard({
                   <button
                     type="button"
                     onClick={() => setConfirmRestore(true)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-rose-300 text-rose-600 text-xs font-semibold hover:bg-rose-50 cursor-pointer"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[44px] py-2 rounded-lg border border-rose-300 text-rose-600 text-xs font-semibold hover:bg-rose-50 cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     <span>Restore Default Content</span>
@@ -2022,14 +2060,14 @@ export function EditDashboard({
                         setConfirmRestore(false);
                         showNotice('Portfolio restored to original defaults.');
                       }}
-                      className="px-3.5 py-2 rounded-lg bg-rose-600 text-white text-xs font-semibold cursor-pointer"
+                      className="flex-1 sm:flex-none px-3.5 min-h-[44px] py-2 rounded-lg bg-rose-600 text-white text-xs font-semibold cursor-pointer"
                     >
                       Confirm Restore Defaults
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmRestore(false)}
-                      className="px-3.5 py-2 rounded-lg border border-[#202020]/15 text-xs cursor-pointer"
+                      className="flex-1 sm:flex-none px-3.5 min-h-[44px] py-2 rounded-lg border border-[#202020]/15 text-xs cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -2041,31 +2079,38 @@ export function EditDashboard({
         </div>
 
         {/* Sticky Bottom Save / Cancel Action Bar */}
-        <div className="px-6 py-4 bg-white border-t border-[#202020]/12 flex flex-wrap items-center justify-between gap-3">
+        <div className="px-4 py-3 sm:px-6 sm:py-4 bg-white border-t border-[#202020]/12 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 shrink-0">
           <span className="text-xs text-[#777777]">
             {hasUnsavedChanges ? 'You have unsaved changes in preview.' : 'All changes saved.'}
           </span>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
             <button
               type="button"
               onClick={onCancelChanges}
-              className="px-4 py-2 rounded-lg border border-[#202020]/20 text-xs sm:text-sm font-medium text-[#202020] hover:bg-[#FAFAF7] cursor-pointer"
+              className="flex-1 sm:flex-none min-h-[44px] px-4 py-2 rounded-lg border border-[#202020]/20 text-xs sm:text-sm font-medium text-[#202020] hover:bg-[#FAFAF7] cursor-pointer text-center"
             >
               {hasUnsavedChanges ? 'Cancel Changes' : 'Close'}
             </button>
 
             <button
               type="button"
-              onClick={() => {
-                onSaveChanges();
-                showNotice('Changes saved to browser storage!');
+              disabled={savingCloud}
+              onClick={async () => {
+                try {
+                  await onSaveChanges();
+                  showNotice('Changes saved & published live!');
+                } catch (err) {
+                  showNotice(
+                    err instanceof Error ? err.message : 'Failed to publish changes to Cloud Firestore.'
+                  );
+                }
               }}
-              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-[#202020] border border-[#202020]/15 shadow-xs cursor-pointer hover:opacity-90"
+              className="flex-1 sm:flex-none min-h-[44px] inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-[#202020] border border-[#202020]/15 shadow-xs cursor-pointer hover:opacity-90 disabled:opacity-60"
               style={{ backgroundColor: draft.appearance.primaryYellow }}
             >
-              <Save className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Save Changes</span>
+              <Save className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{savingCloud ? 'Publishing...' : 'Save & Publish'}</span>
             </button>
           </div>
         </div>

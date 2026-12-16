@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Check } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Check, Eye, LogOut, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import { DEFAULT_PORTFOLIO } from './data/defaultPortfolio';
 import type { PortfolioProject, VideoFormat, YellowCreativePortfolio } from './types/portfolio';
 import {
@@ -10,7 +10,11 @@ import {
   splitProjectsByMedium,
   type StaticPublishedBundle,
 } from './utils/portfolioLogic';
+import { parseAppRoute, resolveRouteAccess, type AppRoute } from './utils/portfolioSecurity';
 import { clearAllMediaAssets } from './utils/mediaStorage';
+import { useAuth } from './contexts/AuthContext';
+import { fetchPublishedPortfolio, savePortfolioToFirestore } from './services/portfolioFirestore';
+import { AdminLoginPage } from './components/AdminLoginPage';
 import { Navbar, type SectionId } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { AboutSection } from './components/AboutSection';
@@ -23,6 +27,14 @@ import { ContactSection } from './components/ContactSection';
 import { EditDashboard, type EditorSectionTab } from './components/EditDashboard';
 
 export default function App() {
+  const { authReady, user, isOwner, checkingOwner, signOutAdmin } = useAuth();
+
+  const [route, setRoute] = useState<AppRoute>(() =>
+    typeof window === 'undefined'
+      ? 'public'
+      : parseAppRoute(window.location.pathname, window.location.hash)
+  );
+
   const [savedPortfolio, setSavedPortfolio] = useState<YellowCreativePortfolio>(() => {
     if (typeof window === 'undefined') return DEFAULT_PORTFOLIO;
     try {
@@ -33,8 +45,10 @@ export default function App() {
     }
   });
 
-  // Live editable draft (updates preview immediately; persisted explicitly on Save Changes)
+  // Live editable draft (updates preview immediately; persisted explicitly on Save & Publish)
   const [draftPortfolio, setDraftPortfolio] = useState<YellowCreativePortfolio>(savedPortfolio);
+  const [remoteProjectIds, setRemoteProjectIds] = useState<string[]>([]);
+  const [savingCloud, setSavingCloud] = useState(false);
 
   const [activeSection, setActiveSection] = useState<SectionId>('home');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
@@ -43,7 +57,66 @@ export default function App() {
   const [editorProjectId, setEditorProjectId] = useState<string | null>(null);
   const [saveToast, setSaveToast] = useState('');
 
-  const activeData = editorOpen ? draftPortfolio : savedPortfolio;
+  const navigateTo = useCallback((path: string, options?: { replace?: boolean }) => {
+    if (typeof window === 'undefined') return;
+    if (options?.replace) {
+      window.history.replaceState(null, '', path);
+    } else {
+      window.history.pushState(null, '', path);
+    }
+    setRoute(parseAppRoute(window.location.pathname, window.location.hash));
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  // Listen to browser navigation (back/forward/hash)
+  useEffect(() => {
+    const syncRoute = () => {
+      setRoute(parseAppRoute(window.location.pathname, window.location.hash));
+    };
+    window.addEventListener('popstate', syncRoute);
+    window.addEventListener('hashchange', syncRoute);
+    return () => {
+      window.removeEventListener('popstate', syncRoute);
+      window.removeEventListener('hashchange', syncRoute);
+    };
+  }, []);
+
+  const effectiveAuthReady = authReady && (!user || !checkingOwner);
+
+  const routeAccess = useMemo(
+    () =>
+      resolveRouteAccess({
+        route,
+        authReady: effectiveAuthReady,
+        isAuthenticated: Boolean(user),
+        isOwner: Boolean(user && isOwner),
+      }),
+    [route, effectiveAuthReady, user, isOwner]
+  );
+
+  // Enforce route redirects for /admin and /admin/dashboard
+  useEffect(() => {
+    if (routeAccess.redirectTo) {
+      navigateTo(routeAccess.redirectTo, { replace: true });
+    }
+  }, [routeAccess.redirectTo, navigateTo]);
+
+  // Strict owner gate: NEVER trust client flags, only verified Firestore owner on /admin/dashboard
+  const canEdit =
+    routeAccess.effectiveRoute === 'admin-dashboard' &&
+    effectiveAuthReady &&
+    Boolean(user) &&
+    isOwner;
+  const ownerUid = canEdit && user ? user.uid : undefined;
+
+  // Ensure editor drawer never stays open if user logs out or leaves /admin/dashboard
+  useEffect(() => {
+    if (!canEdit && editorOpen) {
+      setEditorOpen(false);
+    }
+  }, [canEdit, editorOpen]);
+
+  const activeData = canEdit && editorOpen ? draftPortfolio : savedPortfolio;
 
   const selectedProject = useMemo(
     () => activeData.projects.find((p) => p.id === selectedProjectId) ?? null,
@@ -60,13 +133,33 @@ export default function App() {
     [draftPortfolio, savedPortfolio]
   );
 
-  // Hydrate from published static GitHub Pages bundle (`public/portfolio-data/portfolio.json`) if present
+  // Hydrate portfolio from Cloud Firestore first (with static bundle fallback if Firestore is empty)
   useEffect(() => {
     let cancelled = false;
-    fetch('./portfolio-data/portfolio.json', { cache: 'no-cache' })
-      .then((res) => (res.ok ? (res.json() as Promise<StaticPublishedBundle>) : null))
-      .then((bundle) => {
+
+    const hydrate = async () => {
+      const remote = await fetchPublishedPortfolio(DEFAULT_PORTFOLIO);
+      if (cancelled) return;
+
+      if (remote.hasRemoteData) {
+        setSavedPortfolio(remote.data);
+        setDraftPortfolio(remote.data);
+        setRemoteProjectIds(remote.projectIds);
+        try {
+          window.localStorage.setItem(PORTFOLIO_STORAGE_KEY, JSON.stringify(remote.data));
+        } catch {
+          // Ignore storage restrictions
+        }
+        return;
+      }
+
+      // Fallback to static bundle if Firestore has not been published yet
+      try {
+        const res = await fetch('./portfolio-data/portfolio.json', { cache: 'no-cache' });
+        if (!res.ok) return;
+        const bundle = (await res.json()) as StaticPublishedBundle;
         if (cancelled || !bundle || bundle.published !== true) return;
+
         let localRaw: string | null = null;
         let lastSeenTs = 0;
         try {
@@ -85,10 +178,12 @@ export default function App() {
         } catch {
           // Ignore storage restrictions
         }
-      })
-      .catch(() => {
-        // Silent fallback to localStorage / defaults
-      });
+      } catch {
+        // Silent fallback to defaults
+      }
+    };
+
+    void hydrate();
     return () => {
       cancelled = true;
     };
@@ -117,6 +212,7 @@ export default function App() {
 
   // Scroll spy for sticky navigation active indicator
   useEffect(() => {
+    if (routeAccess.effectiveRoute === 'admin-login') return;
     const sectionIds: SectionId[] = [
       'home',
       'about',
@@ -139,7 +235,7 @@ export default function App() {
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+  }, [routeAccess.effectiveRoute]);
 
   const radiusPx = useMemo(() => {
     if (activeData.appearance.radius === 'sharp') return 6;
@@ -149,7 +245,7 @@ export default function App() {
 
   const showToastMessage = (msg: string) => {
     setSaveToast(msg);
-    setTimeout(() => setSaveToast(''), 3000);
+    setTimeout(() => setSaveToast(''), 3500);
   };
 
   const scrollToSection = (section: SectionId) => {
@@ -161,37 +257,55 @@ export default function App() {
   };
 
   const openEditor = (tab: EditorSectionTab = 'personal', projectId: string | null = null) => {
+    if (!canEdit) return;
     setDraftPortfolio(savedPortfolio);
     setEditorTab(tab);
     setEditorProjectId(projectId);
     setEditorOpen(true);
   };
 
+  const persistToCloud = async (next: YellowCreativePortfolio, toastMsg?: string) => {
+    if (!canEdit || !ownerUid) return;
+    setSavingCloud(true);
+    try {
+      const res = await savePortfolioToFirestore(next, remoteProjectIds, ownerUid);
+      setSavedPortfolio(res.savedPortfolio);
+      setDraftPortfolio(res.savedPortfolio);
+      setRemoteProjectIds(res.projectIds);
+      try {
+        window.localStorage.setItem(PORTFOLIO_STORAGE_KEY, JSON.stringify(res.savedPortfolio));
+      } catch {
+        // Ignore quota error
+      }
+      if (toastMsg) {
+        showToastMessage(toastMsg);
+      }
+    } catch (err) {
+      showToastMessage(
+        err instanceof Error ? err.message : 'Could not publish changes to Cloud Firestore.'
+      );
+      throw err;
+    } finally {
+      setSavingCloud(false);
+    }
+  };
+
   const commitPortfolioImmediately = (next: YellowCreativePortfolio, toastMsg?: string) => {
+    if (!canEdit || !ownerUid) return;
     if (editorOpen) {
       setDraftPortfolio(next);
       return;
     }
     setSavedPortfolio(next);
     setDraftPortfolio(next);
-    try {
-      window.localStorage.setItem(PORTFOLIO_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore quota error
-    }
-    if (toastMsg) {
-      showToastMessage(toastMsg);
-    }
+    void persistToCloud(next, toastMsg).catch(() => {
+      // Error toast already shown in persistToCloud
+    });
   };
 
-  const handleSaveChanges = () => {
-    setSavedPortfolio(draftPortfolio);
-    try {
-      window.localStorage.setItem(PORTFOLIO_STORAGE_KEY, JSON.stringify(draftPortfolio));
-    } catch {
-      // Ignore quota error
-    }
-    showToastMessage('Portfolio changes saved locally.');
+  const handleSaveChanges = async () => {
+    if (!canEdit || !ownerUid) return;
+    await persistToCloud(draftPortfolio, 'Portfolio published live to Cloud Firestore!');
   };
 
   const handleCancelChanges = () => {
@@ -200,18 +314,26 @@ export default function App() {
   };
 
   const handleRestoreDefaults = async () => {
+    if (!canEdit || !ownerUid) return;
     try {
       window.localStorage.removeItem(PORTFOLIO_STORAGE_KEY);
     } catch {
       // Ignore storage error
     }
     await clearAllMediaAssets();
-    setDraftPortfolio(DEFAULT_PORTFOLIO);
-    setSavedPortfolio(DEFAULT_PORTFOLIO);
-    showToastMessage('Portfolio restored to original defaults.');
+    await persistToCloud(DEFAULT_PORTFOLIO, 'Portfolio restored to defaults & published.');
+  };
+
+  const handleLogout = async () => {
+    setEditorOpen(false);
+    setSelectedProjectId(null);
+    await signOutAdmin();
+    navigateTo('/', { replace: true });
+    showToastMessage('Signed out. Returned to public portfolio view.');
   };
 
   const handleQuickAddGraphicProject = () => {
+    if (!canEdit) return;
     const id = `proj-${Date.now()}`;
     const newProj: PortfolioProject = {
       id,
@@ -240,22 +362,24 @@ export default function App() {
       ...activeData,
       projects: [newProj, ...activeData.projects],
     };
-    commitPortfolioImmediately(next, 'New graphic design project added.');
+    commitPortfolioImmediately(next, 'New graphic design project added & published.');
     setSelectedProjectId(id);
   };
 
   const handleUpdateSingleProject = (updated: PortfolioProject) => {
+    if (!canEdit) return;
     const next = {
       ...activeData,
       projects: activeData.projects.map((p) => (p.id === updated.id ? updated : p)),
     };
-    commitPortfolioImmediately(next, 'Project image slots updated.');
+    commitPortfolioImmediately(next, 'Project image slots updated & published.');
   };
 
   const handleQuickUploadNewVideos = (
     uploadedRefs: { name: string; ref: string }[],
     videoFormat: VideoFormat
   ) => {
+    if (!canEdit) return;
     const isVertical = videoFormat === 'short-vertical';
     const newVideoProjects: PortfolioProject[] = uploadedRefs.map((item, idx) => {
       const cleanName = item.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim();
@@ -269,7 +393,7 @@ export default function App() {
           ? 'Uploaded vertical 9:16 reel ready for playback. Click Edit to switch between Cinematic or Simple Documentation.'
           : 'Uploaded horizontal 16:9 video edit ready for playback. Click Edit to customize notes and tools.',
         toolsUsed: 'Add your video editing software',
-        overview: 'Uploaded local video file stored securely in your browser.',
+        overview: 'Uploaded video asset published in Video Editing Studio.',
         creativeObjective: 'Showcase rhythm, cuts, pacing, and visual storytelling.',
         role: 'Video Editor',
         creativeProcess: 'Edited timeline sequence, audio pacing, and transitions.',
@@ -294,21 +418,23 @@ export default function App() {
       next,
       `${uploadedRefs.length} ${isVertical ? 'vertical' : 'horizontal'} video${
         uploadedRefs.length > 1 ? 's' : ''
-      } added to Video Studio.`
+      } published to Video Studio.`
     );
   };
 
   const handleReplaceProjectVideo = (projectId: string, nextVideoUrl: string) => {
+    if (!canEdit) return;
     const next = {
       ...activeData,
       projects: activeData.projects.map((p) =>
         p.id === projectId ? { ...p, videoUrl: nextVideoUrl, isPlaceholder: false } : p
       ),
     };
-    commitPortfolioImmediately(next, 'Video file saved to Video Editing Studio.');
+    commitPortfolioImmediately(next, 'Video updated & published.');
   };
 
   const handleAddEmptyVideoSlot = (videoFormat: VideoFormat) => {
+    if (!canEdit) return;
     const isVertical = videoFormat === 'short-vertical';
     const id = `proj-vid-${Date.now()}`;
     const newVideo: PortfolioProject = {
@@ -351,6 +477,7 @@ export default function App() {
   };
 
   const handleDeleteProject = (projectId: string) => {
+    if (!canEdit) return;
     const next = {
       ...activeData,
       projects: activeData.projects.filter((p) => p.id !== projectId),
@@ -358,8 +485,43 @@ export default function App() {
     if (selectedProjectId === projectId) {
       setSelectedProjectId(null);
     }
-    commitPortfolioImmediately(next, 'Project slot removed.');
+    commitPortfolioImmediately(next, 'Project slot removed & published.');
   };
+
+  // Loading gate while verifying auth/owner status on protected routes
+  if (routeAccess.status === 'loading') {
+    return (
+      <div
+        className="min-h-screen flex flex-col items-center justify-center p-6 gap-3"
+        style={{
+          backgroundColor: activeData.appearance.backgroundColor,
+          color: activeData.appearance.textColor,
+        }}
+      >
+        <div
+          className="w-9 h-9 rounded-full border-2 border-[#202020] border-t-transparent animate-spin"
+          aria-hidden="true"
+        />
+        <p className="font-mono text-xs uppercase tracking-wider text-[#777777]">
+          Verifying owner access...
+        </p>
+      </div>
+    );
+  }
+
+  // Dedicated Administrator Login & Authorization Gate (/admin)
+  if (routeAccess.effectiveRoute === 'admin-login') {
+    return (
+      <AdminLoginPage
+        initials={activeData.personal.initials}
+        fullName={activeData.personal.fullName}
+        appearance={activeData.appearance}
+        unauthorizedNotice={route === 'admin-dashboard'}
+        onNavigateHome={() => navigateTo('/')}
+        onNavigateDashboard={() => navigateTo('/admin/dashboard')}
+      />
+    );
+  }
 
   return (
     <div
@@ -369,26 +531,84 @@ export default function App() {
         color: activeData.appearance.textColor,
       }}
     >
+      {/* Verified Owner Studio Control Bar (Visible ONLY on /admin/dashboard to verified owner) */}
+      {canEdit && (
+        <div className="bg-[#202020] text-white border-b border-white/15 px-3 sm:px-6 lg:px-8 py-2">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 min-w-0">
+              <span
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded font-mono text-[10px] font-bold text-[#202020] shrink-0"
+                style={{ backgroundColor: activeData.appearance.primaryYellow }}
+              >
+                <ShieldCheck className="w-3 h-3" aria-hidden="true" />
+                <span>OWNER STUDIO</span>
+              </span>
+              <span className="text-white/80 truncate">{user?.email}</span>
+              {savingCloud && (
+                <span className="font-mono text-[10px] text-[#FFD43B] shrink-0">
+                  Syncing...
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => openEditor('personal')}
+                className="inline-flex items-center gap-1.5 px-2.5 min-h-[34px] py-1 rounded-md text-xs font-semibold text-[#202020] cursor-pointer"
+                style={{ backgroundColor: activeData.appearance.primaryYellow }}
+              >
+                <SlidersHorizontal className="w-3 h-3" aria-hidden="true" />
+                <span>Open Editor</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setEditorOpen(false);
+                  navigateTo('/');
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 min-h-[34px] py-1 rounded-md text-xs font-medium text-white border border-white/20 hover:bg-white/10 cursor-pointer"
+              >
+                <Eye className="w-3 h-3" aria-hidden="true" />
+                <span>Public Preview</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleLogout()}
+                className="inline-flex items-center gap-1.5 px-2.5 min-h-[34px] py-1 rounded-md text-xs font-medium text-white border border-white/20 hover:bg-rose-600/80 cursor-pointer"
+              >
+                <LogOut className="w-3 h-3" aria-hidden="true" />
+                <span>Logout</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <Navbar
         initials={activeData.personal.initials}
         profilePhoto={activeData.profilePhoto}
         activeSection={activeSection}
         onNavigateSection={scrollToSection}
+        canEdit={canEdit}
         onOpenEditor={() => openEditor('personal')}
         onOpenPhotoEditor={() => openEditor('photo')}
+        onLogout={canEdit ? () => void handleLogout() : undefined}
         primaryYellow={activeData.appearance.primaryYellow}
         textColor={activeData.appearance.textColor}
         backgroundColor={activeData.appearance.backgroundColor}
-        hasUnsavedChanges={editorOpen && hasUnsavedChanges}
+        hasUnsavedChanges={canEdit && editorOpen && hasUnsavedChanges}
       />
 
       {saveToast && !editorOpen && (
         <div
           role="status"
-          className="fixed bottom-5 right-5 z-40 px-4 py-2.5 rounded-xl bg-[#202020] text-white text-xs font-medium shadow-lg flex items-center gap-2"
+          className="fixed bottom-5 right-5 z-40 px-4 py-2.5 rounded-xl bg-[#202020] text-white text-xs font-medium shadow-lg flex items-center gap-2 max-w-[calc(100vw-2.5rem)]"
         >
-          <Check className="w-4 h-4 text-[#FFD43B]" aria-hidden="true" />
-          <span>{saveToast}</span>
+          <Check className="w-4 h-4 text-[#FFD43B] shrink-0" aria-hidden="true" />
+          <span className="break-words">{saveToast}</span>
         </div>
       )}
 
@@ -410,6 +630,7 @@ export default function App() {
           profilePhoto={activeData.profilePhoto}
           appearance={activeData.appearance}
           radiusPx={radiusPx}
+          canEdit={canEdit}
           onEditAbout={() => openEditor('personal')}
         />
 
@@ -417,6 +638,7 @@ export default function App() {
           projects={activeData.projects}
           appearance={activeData.appearance}
           radiusPx={radiusPx}
+          canEdit={canEdit}
           onSelectProject={(proj) => setSelectedProjectId(proj.id)}
           onAddGraphicProject={handleQuickAddGraphicProject}
           onOpenProjectsManager={() =>
@@ -428,6 +650,8 @@ export default function App() {
           videoProjects={videoProjects}
           appearance={activeData.appearance}
           radiusPx={radiusPx}
+          canEdit={canEdit}
+          ownerUid={ownerUid}
           onSelectProject={(proj) => setSelectedProjectId(proj.id)}
           onQuickUploadNewVideos={handleQuickUploadNewVideos}
           onReplaceProjectVideo={handleReplaceProjectVideo}
@@ -441,6 +665,7 @@ export default function App() {
           softwareTools={activeData.softwareTools}
           appearance={activeData.appearance}
           radiusPx={radiusPx}
+          canEdit={canEdit}
           onEditSkills={() => openEditor('skills')}
         />
 
@@ -454,44 +679,47 @@ export default function App() {
           contact={activeData.contact}
           appearance={activeData.appearance}
           radiusPx={radiusPx}
+          canEdit={canEdit}
           onEditContact={() => openEditor('process')}
         />
       </main>
 
       <footer className="border-t border-[#202020]/10 py-8 px-4 sm:px-6 lg:px-8 bg-white/60">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#777777]">
-          <p>
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#777777] text-center sm:text-left">
+          <p className="break-words">
             © {new Date().getFullYear()} {activeData.personal.fullName} · Yellow Creative Portfolio
           </p>
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
             <button
               type="button"
               onClick={() => scrollToSection('home')}
-              className="hover:text-[#202020] cursor-pointer"
+              className="min-h-[40px] px-1 hover:text-[#202020] cursor-pointer"
             >
               Home
             </button>
             <button
               type="button"
               onClick={() => scrollToSection('portfolio')}
-              className="hover:text-[#202020] cursor-pointer"
+              className="min-h-[40px] px-1 hover:text-[#202020] cursor-pointer"
             >
               Design Works
             </button>
             <button
               type="button"
               onClick={() => scrollToSection('video-portfolio')}
-              className="hover:text-[#202020] cursor-pointer"
+              className="min-h-[40px] px-1 hover:text-[#202020] cursor-pointer"
             >
               Video Studio
             </button>
-            <button
-              type="button"
-              onClick={() => openEditor('backup')}
-              className="hover:text-[#202020] underline underline-offset-4 cursor-pointer"
-            >
-              Backup & Edit
-            </button>
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => openEditor('backup')}
+                className="min-h-[40px] px-1 hover:text-[#202020] underline underline-offset-4 cursor-pointer"
+              >
+                Backup &amp; Edit
+              </button>
+            )}
           </div>
         </div>
       </footer>
@@ -500,23 +728,31 @@ export default function App() {
         project={selectedProject}
         primaryYellow={activeData.appearance.primaryYellow}
         radiusPx={radiusPx}
+        canEdit={canEdit}
+        ownerUid={ownerUid}
         onClose={() => setSelectedProjectId(null)}
         onEditProject={(proj) => openEditor('projects', proj.id)}
         onUpdateProject={handleUpdateSingleProject}
       />
 
-      <EditDashboard
-        isOpen={editorOpen}
-        initialTab={editorTab}
-        initialProjectId={editorProjectId}
-        draft={draftPortfolio}
-        hasUnsavedChanges={hasUnsavedChanges}
-        onUpdateDraft={setDraftPortfolio}
-        onSaveChanges={handleSaveChanges}
-        onCancelChanges={handleCancelChanges}
-        onRestoreDefaults={handleRestoreDefaults}
-        onClose={() => setEditorOpen(false)}
-      />
+      {canEdit && (
+        <EditDashboard
+          isOpen={editorOpen}
+          initialTab={editorTab}
+          initialProjectId={editorProjectId}
+          draft={draftPortfolio}
+          hasUnsavedChanges={hasUnsavedChanges}
+          ownerUid={ownerUid}
+          ownerEmail={user?.email}
+          savingCloud={savingCloud}
+          onUpdateDraft={setDraftPortfolio}
+          onSaveChanges={handleSaveChanges}
+          onCancelChanges={handleCancelChanges}
+          onRestoreDefaults={handleRestoreDefaults}
+          onLogout={handleLogout}
+          onClose={() => setEditorOpen(false)}
+        />
+      )}
     </div>
   );
 }

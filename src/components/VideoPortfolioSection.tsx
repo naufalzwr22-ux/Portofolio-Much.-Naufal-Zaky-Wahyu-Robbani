@@ -1,7 +1,8 @@
 import { useMemo, useState, type ChangeEvent } from 'react';
-import { Film, Pencil, Plus, Trash2, Upload } from 'lucide-react';
+import { Film, Pencil, Play, Plus, Trash2, Upload } from 'lucide-react';
 import type { AppearanceConfig, PortfolioProject, VideoFormat } from '../types/portfolio';
 import { useResolvedMedia } from '../hooks/useResolvedMedia';
+import { uploadRemoteMediaAsset } from '../services/portfolioFirestore';
 import { saveMediaAsset } from '../utils/mediaStorage';
 import {
   getVideoFormat,
@@ -13,6 +14,8 @@ interface VideoPortfolioSectionProps {
   videoProjects: PortfolioProject[];
   appearance: AppearanceConfig;
   radiusPx: number;
+  canEdit?: boolean;
+  ownerUid?: string;
   onSelectProject: (project: PortfolioProject) => void;
   onQuickUploadNewVideos: (
     uploadedRefs: { name: string; ref: string }[],
@@ -31,6 +34,8 @@ interface VideoSlotCardProps {
   primaryYellow: string;
   radiusPx: number;
   format: VideoFormat;
+  canEdit: boolean;
+  ownerUid?: string;
   onOpenDetails: () => void;
   onEditDetails: () => void;
   onReplaceVideo: (nextUrl: string) => void;
@@ -42,6 +47,8 @@ function VideoSlotCard({
   primaryYellow,
   radiusPx,
   format,
+  canEdit,
+  ownerUid,
   onOpenDetails,
   onEditDetails,
   onReplaceVideo,
@@ -62,6 +69,7 @@ function VideoSlotCard({
       : '';
 
   const handleCardVideoUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    if (!canEdit) return;
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('video/')) {
@@ -69,16 +77,20 @@ function VideoSlotCard({
       return;
     }
     if (file.size > 120 * 1024 * 1024) {
-      setError('Please keep local video files under 120 MB or link YouTube/Vimeo.');
+      setError('Please keep video files under 120 MB or link YouTube/Vimeo.');
       return;
     }
     setUploading(true);
     setError('');
     try {
-      const ref = await saveMediaAsset(file, file.name);
+      const ref = ownerUid
+        ? await uploadRemoteMediaAsset(file, file.name, ownerUid)
+        : await saveMediaAsset(file, file.name);
       onReplaceVideo(ref);
-    } catch {
-      setError('Could not save video file in browser storage.');
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Could not upload video file.'
+      );
     } finally {
       setUploading(false);
       e.target.value = '';
@@ -135,44 +147,50 @@ function VideoSlotCard({
                   : 'Long-Form (16:9)'}
               </p>
               <p className="hidden sm:block text-xs text-white/65 max-w-[22ch] mx-auto">
-                {isVertical
-                  ? 'Upload vertical Reel (MP4, MOV, WebM) or link YouTube Shorts.'
-                  : 'Upload horizontal widescreen video or link YouTube / Vimeo.'}
+                {canEdit
+                  ? isVertical
+                    ? 'Upload vertical Reel (MP4, MOV, WebM) or link YouTube Shorts.'
+                    : 'Upload horizontal widescreen video or link YouTube / Vimeo.'
+                  : isVertical
+                  ? 'Vertical 9:16 video reel showcase.'
+                  : 'Horizontal 16:9 video showcase.'}
               </p>
             </div>
 
-            <label
-              className="inline-flex items-center gap-1 sm:gap-2 px-2.5 py-1 sm:px-3.5 sm:py-2 rounded-md sm:rounded-lg text-[10px] sm:text-xs font-semibold text-[#202020] cursor-pointer hover:opacity-90"
-              style={{ backgroundColor: primaryYellow }}
-            >
-              <Upload className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
-              <span className="sm:hidden">{uploading ? 'Saving...' : 'Upload'}</span>
-              <span className="hidden sm:inline">
-                {uploading ? 'Uploading...' : 'Choose Video File'}
-              </span>
-              <input
-                type="file"
-                accept="video/*"
-                onChange={handleCardVideoUpload}
-                className="sr-only"
-                disabled={uploading}
-              />
-            </label>
+            {canEdit && (
+              <label
+                className="inline-flex items-center gap-1 sm:gap-2 px-2.5 py-1 sm:px-3.5 sm:py-2 rounded-md sm:rounded-lg text-[10px] sm:text-xs font-semibold text-[#202020] cursor-pointer hover:opacity-90"
+                style={{ backgroundColor: primaryYellow }}
+              >
+                <Upload className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
+                <span className="sm:hidden">{uploading ? 'Saving...' : 'Upload'}</span>
+                <span className="hidden sm:inline">
+                  {uploading ? 'Uploading...' : 'Choose Video File'}
+                </span>
+                <input
+                  type="file"
+                  accept="video/*"
+                  onChange={handleCardVideoUpload}
+                  className="sr-only"
+                  disabled={uploading}
+                />
+              </label>
+            )}
           </div>
         )}
       </div>
 
       {/* Video Metadata & Direct File/Slot Actions */}
-      <div className="p-2.5 sm:p-4 flex-1 flex flex-col justify-between gap-2.5 sm:gap-3.5">
-        <div className="space-y-1 sm:space-y-1.5">
-          <p className="text-[10px] sm:text-xs font-mono text-white/65 truncate">
+      <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between gap-3 min-w-0">
+        <div className="space-y-1.5 min-w-0">
+          <p className="text-[11px] font-mono text-white/70 leading-snug break-words">
             {isVertical ? 'Vertical · 9:16' : 'Horizontal · 16:9'} <span aria-hidden="true">·</span>{' '}
             {project.contextLabel}
           </p>
           <button
             type="button"
             onClick={onOpenDetails}
-            className="text-left font-display text-xs sm:text-base font-bold text-white hover:underline underline-offset-4 cursor-pointer line-clamp-2 leading-snug"
+            className="text-left font-display text-sm sm:text-base font-bold text-white hover:underline underline-offset-4 cursor-pointer line-clamp-2 leading-snug break-words py-0.5"
           >
             {project.title}
           </button>
@@ -183,22 +201,29 @@ function VideoSlotCard({
             {project.toolsUsed}
           </p>
           {error && (
-            <p className="text-[10px] sm:text-xs text-rose-400" role="alert">
+            <p className="text-[11px] text-rose-400" role="alert">
               {error}
             </p>
           )}
         </div>
 
-        <div className="pt-2 sm:pt-2.5 border-t border-white/10 flex items-center justify-between gap-1 sm:gap-2">
-          <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
-            <label className="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 py-1 sm:px-2.5 sm:py-1.5 rounded-md sm:rounded-lg bg-white/10 hover:bg-white/15 text-[10px] sm:text-xs font-semibold text-white cursor-pointer whitespace-nowrap shrink-0">
-              <Upload className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
-              <span className="sm:hidden">
-                {uploading ? '...' : parsed.kind !== 'empty' ? 'Replace' : 'Upload'}
-              </span>
-              <span className="hidden sm:inline">
+        {canEdit ? (
+          <div
+            className={`pt-2.5 border-t border-white/10 flex gap-1.5 ${
+              isVertical
+                ? 'flex-col sm:flex-row sm:items-center sm:justify-between'
+                : 'flex-wrap items-center justify-between'
+            }`}
+          >
+            <label
+              className={`inline-flex items-center justify-center gap-1.5 px-2.5 min-h-[38px] py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-semibold text-white cursor-pointer whitespace-nowrap shrink-0 ${
+                isVertical ? 'w-full sm:w-auto' : ''
+              }`}
+            >
+              <Upload className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>
                 {uploading
-                  ? 'Saving...'
+                  ? 'Uploading...'
                   : parsed.kind !== 'empty'
                   ? 'Replace'
                   : 'Upload'}
@@ -212,26 +237,45 @@ function VideoSlotCard({
               />
             </label>
 
+            <div
+              className={`flex items-center gap-1.5 ${
+                isVertical ? 'w-full sm:w-auto sm:flex-1 sm:justify-between' : 'flex-1 justify-between'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={onEditDetails}
+                className={`inline-flex items-center justify-center gap-1.5 px-2.5 min-h-[38px] py-1.5 rounded-lg border border-white/20 hover:bg-white/10 text-xs font-medium text-white cursor-pointer whitespace-nowrap ${
+                  isVertical ? 'flex-1 sm:flex-none' : ''
+                }`}
+              >
+                <Pencil className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Edit</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onDelete}
+                aria-label={`Remove video ${project.title}`}
+                className="inline-flex items-center justify-center gap-1 min-w-[38px] min-h-[38px] px-2 py-1.5 rounded-lg text-xs font-medium text-rose-300 hover:bg-rose-500/15 cursor-pointer shrink-0"
+              >
+                <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">Remove</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="pt-2.5 border-t border-white/10">
             <button
               type="button"
-              onClick={onEditDetails}
-              className="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 py-1 sm:px-2.5 sm:py-1.5 rounded-md sm:rounded-lg border border-white/20 hover:bg-white/10 text-[10px] sm:text-xs font-medium text-white cursor-pointer whitespace-nowrap shrink-0"
+              onClick={onOpenDetails}
+              className="w-full inline-flex items-center justify-center gap-1.5 px-3 min-h-[38px] py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-semibold text-white cursor-pointer"
             >
-              <Pencil className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
-              <span>Edit</span>
+              <Play className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>View Video Details</span>
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={onDelete}
-            aria-label={`Remove video ${project.title}`}
-            className="inline-flex items-center gap-1 p-1 sm:px-2 sm:py-1.5 rounded-md sm:rounded-lg text-[10px] sm:text-xs font-medium text-rose-300 hover:bg-rose-500/15 cursor-pointer shrink-0"
-          >
-            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Remove</span>
-          </button>
-        </div>
+        )}
       </div>
     </article>
   );
@@ -241,6 +285,8 @@ export function VideoPortfolioSection({
   videoProjects,
   appearance,
   radiusPx,
+  canEdit = false,
+  ownerUid,
   onSelectProject,
   onQuickUploadNewVideos,
   onReplaceProjectVideo,
@@ -261,6 +307,7 @@ export function VideoPortfolioSection({
     e: ChangeEvent<HTMLInputElement>,
     videoFormat: VideoFormat
   ) => {
+    if (!canEdit) return;
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
     setBulkBusyFormat(videoFormat);
@@ -273,17 +320,21 @@ export function VideoPortfolioSection({
           continue;
         }
         if (file.size > 120 * 1024 * 1024) {
-          setBulkError('Each video file should be under 120 MB for browser storage.');
+          setBulkError('Each video file should be under 120 MB.');
           continue;
         }
-        const ref = await saveMediaAsset(file, file.name);
+        const ref = ownerUid
+          ? await uploadRemoteMediaAsset(file, file.name, ownerUid)
+          : await saveMediaAsset(file, file.name);
         uploaded.push({ name: file.name, ref });
       }
       if (uploaded.length > 0) {
         onQuickUploadNewVideos(uploaded, videoFormat);
       }
-    } catch {
-      setBulkError('Failed to save uploaded video files.');
+    } catch (err) {
+      setBulkError(
+        err instanceof Error ? err.message : 'Failed to upload video files.'
+      );
     } finally {
       setBulkBusyFormat(null);
       e.target.value = '';
@@ -317,7 +368,7 @@ export function VideoPortfolioSection({
           <div
             role="tablist"
             aria-label="Filter video portfolio by format"
-            className="flex flex-wrap items-center gap-1 sm:gap-1.5 p-1 sm:p-1.5 rounded-xl bg-[#202020] border border-white/15 self-start lg:self-auto"
+            className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-xl bg-[#202020] border border-white/15 self-start lg:self-auto max-w-full"
           >
             {(
               [
@@ -334,8 +385,8 @@ export function VideoPortfolioSection({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setActiveFilter(tab.id)}
-                  className={`px-2.5 py-1.5 sm:px-3.5 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    active ? 'text-[#202020] font-semibold' : 'text-white/70 hover:text-white'
+                  className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    active ? 'text-[#202020] font-semibold' : 'text-white/75 hover:text-white'
                   }`}
                   style={{
                     backgroundColor: active ? appearance.primaryYellow : 'transparent',
@@ -361,7 +412,7 @@ export function VideoPortfolioSection({
         {showShort && (
           <div data-testid="short-form-video-section" className="space-y-4 sm:space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-3 border-b border-white/10">
-              <div className="space-y-1">
+              <div className="space-y-1 min-w-0">
                 <p className="font-mono text-[11px] uppercase tracking-wider text-white/55">
                   Category 01 · Vertical Reels (9:16)
                 </p>
@@ -373,38 +424,40 @@ export function VideoPortfolioSection({
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-                <label
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#202020] whitespace-nowrap shrink-0 cursor-pointer hover:opacity-90"
-                  style={{
-                    backgroundColor: appearance.primaryYellow,
-                    borderRadius: `${Math.min(radiusPx, 10)}px`,
-                  }}
-                >
-                  <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>
-                    {bulkBusyFormat === 'short-vertical' ? 'Uploading...' : 'Upload Vertical Video'}
-                  </span>
-                  <input
-                    type="file"
-                    accept="video/*"
-                    multiple
-                    onChange={(e) => handleBulkVideoUpload(e, 'short-vertical')}
-                    className="sr-only"
-                    disabled={bulkBusyFormat !== null}
-                  />
-                </label>
+              {canEdit && (
+                <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                  <label
+                    className="inline-flex items-center gap-1.5 px-3.5 min-h-[42px] py-2 text-xs font-semibold text-[#202020] whitespace-nowrap shrink-0 cursor-pointer hover:opacity-90"
+                    style={{
+                      backgroundColor: appearance.primaryYellow,
+                      borderRadius: `${Math.min(radiusPx, 10)}px`,
+                    }}
+                  >
+                    <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>
+                      {bulkBusyFormat === 'short-vertical' ? 'Uploading...' : 'Upload Vertical Video'}
+                    </span>
+                    <input
+                      type="file"
+                      accept="video/*"
+                      multiple
+                      onChange={(e) => handleBulkVideoUpload(e, 'short-vertical')}
+                      className="sr-only"
+                      disabled={bulkBusyFormat !== null}
+                    />
+                  </label>
 
-                <button
-                  type="button"
-                  onClick={() => onAddEmptyVideoSlot('short-vertical')}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white border border-white/25 hover:bg-white/10 whitespace-nowrap shrink-0 cursor-pointer"
-                  style={{ borderRadius: `${Math.min(radiusPx, 10)}px` }}
-                >
-                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Add Vertical Slot</span>
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    onClick={() => onAddEmptyVideoSlot('short-vertical')}
+                    className="inline-flex items-center gap-1.5 px-3.5 min-h-[42px] py-2 text-xs font-semibold text-white border border-white/25 hover:bg-white/10 whitespace-nowrap shrink-0 cursor-pointer"
+                    style={{ borderRadius: `${Math.min(radiusPx, 10)}px` }}
+                  >
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Add Vertical Slot</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {shortFormVideos.length === 0 ? (
@@ -413,17 +466,18 @@ export function VideoPortfolioSection({
                 style={{ borderRadius: `${radiusPx}px` }}
               >
                 <p className="font-display text-base font-bold text-white">
-                  No Short Form (Vertical) slots yet
+                  No Short Form (Vertical) videos published yet
                 </p>
                 <p className="text-xs text-white/70 max-w-md mx-auto">
-                  Add a slot for Cinematic Reels or Simple Documentation, or upload vertical MP4 /
-                  MOV files directly.
+                  {canEdit
+                    ? 'Add a slot for Cinematic Reels or Simple Documentation, or upload vertical MP4 / MOV files directly.'
+                    : 'Cinematic Reels and Short Documentation videos will appear here once published.'}
                 </p>
               </div>
             ) : (
               <div
                 data-testid="short-form-video-grid"
-                className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 items-start"
+                className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 items-start"
               >
                 {shortFormVideos.map((project) => (
                   <VideoSlotCard
@@ -432,6 +486,8 @@ export function VideoPortfolioSection({
                     primaryYellow={appearance.primaryYellow}
                     radiusPx={radiusPx}
                     format={getVideoFormat(project)}
+                    canEdit={canEdit}
+                    ownerUid={ownerUid}
                     onOpenDetails={() => onSelectProject(project)}
                     onEditDetails={() => onEditVideoProject(project.id)}
                     onReplaceVideo={(nextUrl) => onReplaceProjectVideo(project.id, nextUrl)}
@@ -459,40 +515,42 @@ export function VideoPortfolioSection({
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-                <label
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#202020] whitespace-nowrap shrink-0 cursor-pointer hover:opacity-90"
-                  style={{
-                    backgroundColor: appearance.primaryYellow,
-                    borderRadius: `${Math.min(radiusPx, 10)}px`,
-                  }}
-                >
-                  <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>
-                    {bulkBusyFormat === 'long-horizontal'
-                      ? 'Uploading...'
-                      : 'Upload Horizontal Video'}
-                  </span>
-                  <input
-                    type="file"
-                    accept="video/*"
-                    multiple
-                    onChange={(e) => handleBulkVideoUpload(e, 'long-horizontal')}
-                    className="sr-only"
-                    disabled={bulkBusyFormat !== null}
-                  />
-                </label>
+              {canEdit && (
+                <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                  <label
+                    className="inline-flex items-center gap-1.5 px-3.5 min-h-[42px] py-2 text-xs font-semibold text-[#202020] whitespace-nowrap shrink-0 cursor-pointer hover:opacity-90"
+                    style={{
+                      backgroundColor: appearance.primaryYellow,
+                      borderRadius: `${Math.min(radiusPx, 10)}px`,
+                    }}
+                  >
+                    <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>
+                      {bulkBusyFormat === 'long-horizontal'
+                        ? 'Uploading...'
+                        : 'Upload Horizontal Video'}
+                    </span>
+                    <input
+                      type="file"
+                      accept="video/*"
+                      multiple
+                      onChange={(e) => handleBulkVideoUpload(e, 'long-horizontal')}
+                      className="sr-only"
+                      disabled={bulkBusyFormat !== null}
+                    />
+                  </label>
 
-                <button
-                  type="button"
-                  onClick={() => onAddEmptyVideoSlot('long-horizontal')}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white border border-white/25 hover:bg-white/10 whitespace-nowrap shrink-0 cursor-pointer"
-                  style={{ borderRadius: `${Math.min(radiusPx, 10)}px` }}
-                >
-                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Add Horizontal Slot</span>
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    onClick={() => onAddEmptyVideoSlot('long-horizontal')}
+                    className="inline-flex items-center gap-1.5 px-3.5 min-h-[42px] py-2 text-xs font-semibold text-white border border-white/25 hover:bg-white/10 whitespace-nowrap shrink-0 cursor-pointer"
+                    style={{ borderRadius: `${Math.min(radiusPx, 10)}px` }}
+                  >
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Add Horizontal Slot</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {longFormVideos.length === 0 ? (
@@ -501,17 +559,18 @@ export function VideoPortfolioSection({
                 style={{ borderRadius: `${radiusPx}px` }}
               >
                 <p className="font-display text-base font-bold text-white">
-                  No Long Form (Horizontal) slots yet
+                  No Long Form (Horizontal) videos published yet
                 </p>
                 <p className="text-xs text-white/70 max-w-md mx-auto">
-                  Upload a horizontal 16:9 video edit or add a slot for YouTube/Vimeo long-form
-                  projects.
+                  {canEdit
+                    ? 'Upload a horizontal 16:9 video edit or add a slot for YouTube/Vimeo long-form projects.'
+                    : 'Long Form (Horizontal) widescreen edits will appear here once published.'}
                 </p>
               </div>
             ) : (
               <div
                 data-testid="long-form-video-grid"
-                className="grid grid-cols-2 lg:grid-cols-2 gap-3 sm:gap-6 items-start"
+                className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 items-start"
               >
                 {longFormVideos.map((project) => (
                   <VideoSlotCard
@@ -520,6 +579,8 @@ export function VideoPortfolioSection({
                     primaryYellow={appearance.primaryYellow}
                     radiusPx={radiusPx}
                     format={getVideoFormat(project)}
+                    canEdit={canEdit}
+                    ownerUid={ownerUid}
                     onOpenDetails={() => onSelectProject(project)}
                     onEditDetails={() => onEditVideoProject(project.id)}
                     onReplaceVideo={(nextUrl) => onReplaceProjectVideo(project.id, nextUrl)}

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { getMediaAsset } from '../utils/mediaStorage';
+import { resolveFirebaseMediaRef } from '../services/portfolioFirestore';
 
 /**
- * Resolves `idb://...` media references stored in IndexedDB into browser ObjectURLs,
- * or returns normal HTTP/data URLs as-is.
+ * Resolves `idb://...` (local IndexedDB), `fbmedia://...` (Firestore published image),
+ * and standard HTTP/data URLs seamlessly into browser-playable image/video URLs.
  */
 export function useResolvedMedia(mediaRef: string | undefined): {
   src: string;
@@ -21,6 +22,34 @@ export function useResolvedMedia(mediaRef: string | undefined): {
       setLoading(false);
       setError('');
       return;
+    }
+
+    if (ref.startsWith('fbmedia://')) {
+      let cancelled = false;
+      setLoading(true);
+      setError('');
+      resolveFirebaseMediaRef(ref)
+        .then((resolvedUrl) => {
+          if (cancelled) return;
+          if (!resolvedUrl) {
+            setSrc('');
+            setError('Published media asset not found.');
+          } else {
+            setSrc(resolvedUrl);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setSrc('');
+            setError('Could not load published media.');
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+      return () => {
+        cancelled = true;
+      };
     }
 
     if (!ref.startsWith('idb://')) {
