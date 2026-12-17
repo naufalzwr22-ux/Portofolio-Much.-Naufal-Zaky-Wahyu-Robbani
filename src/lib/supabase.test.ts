@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -20,6 +21,7 @@ test('Supabase client initializes with correct Vite project credentials', () => 
 });
 
 test('Supabase storage getPublicUrl formats cross-device public asset URLs correctly', () => {
+  assert.ok(supabase);
   const filePath = 'owner-123/proj-456_cover.jpg';
   const { data } = supabase.storage.from(SUPABASE_MEDIA_BUCKET).getPublicUrl(filePath);
 
@@ -31,6 +33,7 @@ test('Supabase storage getPublicUrl formats cross-device public asset URLs corre
 });
 
 test('Supabase storage enforces RLS: Anonymous uploads are rejected with 403 AccessDenied', async () => {
+  assert.ok(supabase);
   // Verifies that permissive public upload policies are NOT present and RLS protects portfolio-media
   const dummyBuffer = Buffer.from('test-image-data');
   const { data, error } = await supabase.storage
