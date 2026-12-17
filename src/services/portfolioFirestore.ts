@@ -11,6 +11,7 @@ import {
 } from 'firebase/firestore';
 import { getDownloadURL, ref as storageRef, uploadBytes } from 'firebase/storage';
 import { auth, db, handleFirestoreError, OperationType, storage } from '../lib/firebase';
+import { uploadToSupabaseMedia } from '../lib/supabase';
 import type { PortfolioProject, YellowCreativePortfolio } from '../types/portfolio';
 import { getMediaAsset } from '../utils/mediaStorage';
 import { mergePortfolioStorage } from '../utils/portfolioLogic';
@@ -206,8 +207,19 @@ export async function uploadRemoteMediaAsset(
     'media'
   );
   const safeName = (fileName || 'asset').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120);
+  const objectPath = `${ownerUid}/${mediaId}_${safeName}`;
 
-  // 1. Try Firebase Storage first if configured on this project
+  // 1. Try Supabase Storage portfolio-media bucket first (authorized via Firebase ID token)
+  try {
+    const supabaseUrl = await uploadToSupabaseMedia(blobOrFile, objectPath);
+    if (supabaseUrl) {
+      return supabaseUrl;
+    }
+  } catch (supabaseErr) {
+    console.warn('Supabase storage upload skipped or failed, trying fallback:', supabaseErr);
+  }
+
+  // 2. Try Firebase Storage if configured on this project
   try {
     const objectRef = storageRef(storage, `portfolio-media/${ownerUid}/${mediaId}_${safeName}`);
     const uploadTask = uploadBytes(objectRef, blobOrFile, {

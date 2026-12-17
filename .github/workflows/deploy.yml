@@ -37,6 +37,9 @@ jobs:
 
       - name: Build production bundle
         run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://bzrorwrbegupejurdpwa.supabase.co' }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_DjoKdlkFLFAXHUClc7RAog_8hd8f7Cr' }}
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3
